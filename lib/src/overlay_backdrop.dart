@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 /// Full-screen layer drawn behind an overlay.
 ///
@@ -13,7 +13,7 @@ class OverlayBackdrop extends StatelessWidget {
     required this.progress,
     required this.onTap,
     this.filter,
-    this.blockInteractions = true,
+    this.blockInteractions = false,
   });
 
   /// The opening animation progress, from 0 to 1.
@@ -27,7 +27,7 @@ class OverlayBackdrop extends StatelessWidget {
   /// Whether the backdrop absorbs pointer events.
   ///
   /// When false, taps still reach [onTap], but widgets underneath can also
-  /// receive gestures.
+  /// receive gestures and scroll.
   final bool blockInteractions;
 
   /// Builds the image filter applied behind the overlay.

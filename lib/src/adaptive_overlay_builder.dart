@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import 'overlay_alignment.dart';
 import 'overlay_animated_section.dart';
@@ -57,9 +57,10 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
     this.animationDuration = const Duration(milliseconds: 250),
     this.animationCurve = Curves.linearToEaseOut,
     this.dismissOnOutsideTap = true,
-    this.blockOuterInteractions = true,
+    this.blockOuterInteractions = false,
     this.useRootOverlay = true,
     this.maintainAlignment = true,
+    this.shadowColor,
   });
 
   /// Builds the widget used as the overlay's anchor.
@@ -82,8 +83,11 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
   ///
   /// Return plain content (padding, columns, lists): the surface wraps it
   /// with background, shape, clipping and elevation. Do not add another
-  /// [Material] with a shadow inside, or its shadow would be clipped by the
-  /// reveal animation. Use [surfaceBuilder] to customize the surface.
+  /// elevated surface inside, or its shadow would be clipped by the reveal
+  /// animation. Use [surfaceBuilder] to customize the surface.
+  ///
+  /// The package has no Material dependency: wrap Material content in a
+  /// transparent `Material` inside this builder.
   final Widget Function(
     BuildContext context,
     OverlayController controller,
@@ -165,10 +169,8 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
   /// Whether the overlay backdrop intercepts pointer interactions
   /// with the widgets underneath it.
   ///
-  /// Defaults to true.
-  ///
-  /// When false, the backdrop uses translucent hit testing rather
-  /// than opaque hit testing.
+  /// Defaults to false, so the page behind the overlay can still be scrolled
+  /// and receive gestures. Set it to true to make the overlay modal.
   final bool blockOuterInteractions;
 
   /// Whether to insert the overlay into the root [Overlay].
@@ -190,11 +192,17 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
   /// Defaults to true.
   final bool maintainAlignment;
 
+  /// The color of the directional shadow when the overlay is revealed.
+  ///
+  /// Defaults to black.
+  final Color? shadowColor;
+
   @override
   State<AdaptiveOverlayBuilder> createState() => _AdaptiveOverlayBuilderState();
 }
 
-class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
+class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder>
+    with WidgetsBindingObserver {
   final _targetKey = GlobalKey();
   final _controller = OverlayController();
   final _entryKey = GlobalKey<_OverlayEntryContentState>();
@@ -207,7 +215,15 @@ class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller.bind(open, close);
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (_entry == null) return;
+    _positionRevision++;
+    _scheduleOverlayRebuild();
   }
 
   @override
@@ -219,6 +235,7 @@ class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scrollPosition?.removeListener(_onScroll);
     _scrollPosition = null;
     _entry?.remove();
@@ -370,9 +387,17 @@ class _OverlayEntryContentState extends State<_OverlayEntryContent>
   Widget build(BuildContext context) {
     final config = widget.owner.widget;
     final owner = widget.owner;
+    // The overlay can be resized (window resize, display change). Read its
+    // current size during build so positioning and clamping use fresh bounds;
+    // the size captured when the entry was inserted is only a fallback.
+    final overlayBox =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    final overlaySize = overlayBox != null && overlayBox.hasSize
+        ? overlayBox.size
+        : widget.overlaySize;
 
-    return Material(
-      type: MaterialType.transparency,
+    return PhysicalModel(
+      color: Color(0x00000000),
       child: Stack(
         children: [
           Positioned.fill(
@@ -388,7 +413,7 @@ class _OverlayEntryContentState extends State<_OverlayEntryContent>
           ),
           OverlayPositioner(
             targetKey: owner._targetKey,
-            overlaySize: widget.overlaySize,
+            overlaySize: overlaySize,
             positionRevision: owner._positionRevision,
             alignment: config.alignment,
             anchorMode: config.anchorMode,
@@ -406,8 +431,11 @@ class _OverlayEntryContentState extends State<_OverlayEntryContent>
                 curve: config.animationCurve,
                 animationDismissed: owner._remove,
                 surfaceBuilder: config.surfaceBuilder ??
-                    (context, child, reveal) =>
-                        OverlaySurface(reveal: reveal, child: child),
+                    (context, child, reveal) => OverlaySurface(
+                          reveal: reveal,
+                          shadowColor: config.shadowColor,
+                          child: child,
+                        ),
                 child: child,
               );
             },

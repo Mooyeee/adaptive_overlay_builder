@@ -1,12 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import 'overlay_reveal_info.dart';
 
-/// The Material surface drawn behind overlay content.
+/// The surface drawn behind overlay content.
 ///
 /// [AdaptiveOverlayBuilder] renders the surface outside the reveal clip, so
 /// its shape, elevation and shadow follow the animated size of the overlay
 /// instead of being cut off.
+///
+/// The package is Material-agnostic. If the content uses Material widgets
+/// (ListTile, TextField, InkWell, ...), wrap the content in a transparent
+/// `Material` inside the `overlay` builder. The content is built once without
+/// the surface, to measure it, so a `Material` provided only by
+/// `surfaceBuilder` would be missing during that pass. The example app wraps
+/// its overlay content in a transparent Material.
 ///
 /// When [reveal] is provided, the shadow is offset in the direction the
 /// overlay grows: a card revealing downwards casts a shadow that is more
@@ -20,7 +27,7 @@ import 'overlay_reveal_info.dart';
 /// surfaceBuilder: (context, child, reveal) => OverlaySurface(
 ///   reveal: reveal,
 ///   elevation: 12,
-///   color: Theme.of(context).colorScheme.surfaceContainerHigh,
+///   color: const Color(0xFFF5F5F5),
 ///   shape: const RoundedRectangleBorder(
 ///     borderRadius: BorderRadius.all(Radius.circular(20)),
 ///   ),
@@ -39,6 +46,7 @@ class OverlaySurface extends StatelessWidget {
       borderRadius: BorderRadius.zero,
     ),
     this.clipBehavior = Clip.antiAlias,
+    this.shadowColor,
   });
 
   /// The content displayed inside the surface.
@@ -72,14 +80,22 @@ class OverlaySurface extends StatelessWidget {
   /// Defaults to [Clip.antiAlias].
   final Clip clipBehavior;
 
+  /// The color of the directional shadow when [reveal] is provided.
+  ///
+  /// Defaults to black.
+  final Color? shadowColor;
+
   @override
   Widget build(BuildContext context) {
     final reveal = this.reveal;
 
-    final surface = Material(
+    final surface = PhysicalShape(
       elevation: reveal == null ? elevation : 0,
-      color: color ?? Colors.transparent,
-      shape: shape,
+      color: color ?? Color(0x00000000),
+      clipper: ShapeBorderClipper(
+        shape: shape,
+        textDirection: Directionality.maybeOf(context),
+      ),
       clipBehavior: clipBehavior,
       child: child,
     );
@@ -96,7 +112,7 @@ class OverlaySurface extends StatelessWidget {
                 shape: shape,
                 direction: reveal.direction,
                 elevation: elevation,
-                color: Theme.of(context).shadowColor,
+                color: shadowColor ?? Color(0xFF000000),
                 textDirection: Directionality.of(context),
               ),
             ),

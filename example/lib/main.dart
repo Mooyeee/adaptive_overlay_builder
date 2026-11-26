@@ -175,7 +175,8 @@ class _DemoContent extends StatelessWidget {
                       description:
                           'position.availableHeight limits the menu to the '
                           'space below the anchor. The list scrolls instead '
-                          'of overflowing.',
+                          'of overflowing, and the page stays scrollable '
+                          'behind it.',
                       child: const _MenuDemo(),
                     ),
                     _DemoCard(
@@ -753,7 +754,8 @@ class _MenuDemoState extends State<_MenuDemo> {
     return AdaptiveOverlayBuilder(
       alignment: OverlayAlignment.bottomStart,
       screenPadding: 12,
-      surfaceBuilder: (context, child, reveal) => OverlaySurface(
+      surfaceBuilder: (context, child, reveal) => _surface(
+        context,
         reveal: reveal,
         elevation: 14,
         color: colors.surfaceContainerHigh,
@@ -771,7 +773,7 @@ class _MenuDemoState extends State<_MenuDemo> {
           380.0,
         );
 
-        return SizedBox(
+        return _material(SizedBox(
           width: 280,
           height: height,
           child: ListView(
@@ -809,7 +811,7 @@ class _MenuDemoState extends State<_MenuDemo> {
                 ),
             ],
           ),
-        );
+        ));
       },
     );
   }
@@ -866,7 +868,8 @@ class _CitySearchDemoState extends State<_CitySearchDemo> {
     return AdaptiveOverlayBuilder(
       alignment: OverlayAlignment.bottomStart,
       screenPadding: 12,
-      surfaceBuilder: (context, child, reveal) => OverlaySurface(
+      surfaceBuilder: (context, child, reveal) => _surface(
+        context,
         reveal: reveal,
         elevation: 14,
         color: colors.surfaceContainerHigh,
@@ -888,7 +891,7 @@ class _CitySearchDemoState extends State<_CitySearchDemo> {
           370.0,
         );
 
-        return SizedBox(
+        return _material(SizedBox(
           width: 300,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxHeight),
@@ -947,7 +950,7 @@ class _CitySearchDemoState extends State<_CitySearchDemo> {
               ],
             ),
           ),
-        );
+        ));
       },
     );
   }
@@ -968,7 +971,8 @@ class _ProfileDemo extends StatelessWidget {
         sigmaX: 7 * progress,
         sigmaY: 7 * progress,
       ),
-      surfaceBuilder: (context, child, reveal) => OverlaySurface(
+      surfaceBuilder: (context, child, reveal) => _surface(
+        context,
         reveal: reveal,
         elevation: 18,
         color: colors.surfaceContainerHigh,
@@ -988,7 +992,7 @@ class _ProfileDemo extends StatelessWidget {
           ),
         ),
       ),
-      overlay: (context, controller, position) => SizedBox(
+      overlay: (context, controller, position) => _material(SizedBox(
         width: 300,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1078,7 +1082,7 @@ class _ProfileDemo extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -1151,7 +1155,8 @@ class _ReactionsDemoState extends State<_ReactionsDemo> {
     return AdaptiveOverlayBuilder(
       alignment: OverlayAlignment.rightCenter,
       screenPadding: 12,
-      surfaceBuilder: (context, child, reveal) => OverlaySurface(
+      surfaceBuilder: (context, child, reveal) => _surface(
+        context,
         reveal: reveal,
         elevation: 10,
         color: colors.surfaceContainerHigh,
@@ -1167,7 +1172,7 @@ class _ReactionsDemoState extends State<_ReactionsDemo> {
         ),
         label: Text(_reaction ?? 'React'),
       ),
-      overlay: (context, controller, position) => Padding(
+      overlay: (context, controller, position) => _material(Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1183,7 +1188,7 @@ class _ReactionsDemoState extends State<_ReactionsDemo> {
               ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -1200,7 +1205,8 @@ class _ResponsiveDemo extends StatelessWidget {
       alignment:
           isWide ? OverlayAlignment.rightCenter : OverlayAlignment.bottomCenter,
       screenPadding: 12,
-      surfaceBuilder: (context, child, reveal) => OverlaySurface(
+      surfaceBuilder: (context, child, reveal) => _surface(
+        context,
         reveal: reveal,
         elevation: 14,
         color: colors.surfaceContainerHigh,
@@ -1212,7 +1218,7 @@ class _ResponsiveDemo extends StatelessWidget {
         icon: const Icon(Icons.devices_rounded),
         label: Text(isWide ? 'Open beside' : 'Open below'),
       ),
-      overlay: (context, controller, position) => SizedBox(
+      overlay: (context, controller, position) => _material(SizedBox(
         width: 280,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -1244,7 +1250,7 @@ class _ResponsiveDemo extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -1337,7 +1343,8 @@ class _DirectionButton extends StatelessWidget {
     return AdaptiveOverlayBuilder(
       alignment: alignment,
       screenPadding: 12,
-      surfaceBuilder: (context, child, reveal) => OverlaySurface(
+      surfaceBuilder: (context, child, reveal) => _surface(
+        context,
         reveal: reveal,
         elevation: 8,
         color: colors.secondaryContainer,
@@ -1356,7 +1363,7 @@ class _DirectionButton extends StatelessWidget {
           ),
         );
       },
-      overlay: (context, controller, position) => Padding(
+      overlay: (context, controller, position) => _material(Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1369,7 +1376,7 @@ class _DirectionButton extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -1386,7 +1393,8 @@ class _OverlapDemo extends StatelessWidget {
       alignment: OverlayAlignment.bottomStart,
       anchorMode: OverlayAnchorMode.overlap,
       screenPadding: 12,
-      surfaceBuilder: (context, child, reveal) => OverlaySurface(
+      surfaceBuilder: (context, child, reveal) => _surface(
+        context,
         reveal: reveal,
         elevation: 12,
         color: colors.primaryContainer,
@@ -1403,7 +1411,7 @@ class _OverlapDemo extends StatelessWidget {
         icon: const Icon(Icons.layers_outlined),
         label: const Text('Overlapping panel'),
       ),
-      overlay: (context, controller, position) => SizedBox(
+      overlay: (context, controller, position) => _material(SizedBox(
         width: 270,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -1437,7 +1445,7 @@ class _OverlapDemo extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -1505,7 +1513,8 @@ class _DraggableAnchorState extends State<_DraggableAnchor> {
             child: AdaptiveOverlayBuilder(
               alignment: _preferred,
               screenPadding: 12,
-              surfaceBuilder: (context, child, reveal) => OverlaySurface(
+              surfaceBuilder: (context, child, reveal) => _surface(
+                context,
                 reveal: reveal,
                 elevation: 18,
                 color: colors.surfaceContainerHigh,
@@ -1551,7 +1560,8 @@ class _DraggableAnchorState extends State<_DraggableAnchor> {
                   ),
                 ),
               ),
-              overlay: (context, controller, overlayPosition) => SizedBox(
+              overlay: (context, controller, overlayPosition) =>
+                  _material(SizedBox(
                 width: 300,
                 height: 320,
                 child: ListView(
@@ -1657,7 +1667,7 @@ class _DraggableAnchorState extends State<_DraggableAnchor> {
                       ),
                   ],
                 ),
-              ),
+              )),
             ),
           ),
         ),
@@ -1702,3 +1712,31 @@ const _anchorPresets = <_AnchorPreset>[
     Alignment.bottomRight,
   ),
 ];
+
+OverlaySurface _surface(
+  BuildContext context, {
+  required OverlayRevealInfo reveal,
+  required Widget child,
+  double elevation = 12,
+  Color? color,
+  ShapeBorder shape = const RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(16)),
+  ),
+  Color? shadowColor,
+}) {
+  return OverlaySurface(
+    reveal: reveal,
+    elevation: elevation,
+    color: color,
+    shape: shape,
+    shadowColor: shadowColor ?? Theme.of(context).shadowColor,
+    child: child,
+  );
+}
+
+/// The package has no Material dependency, and overlay entries live outside
+/// the page Scaffold. Wrap overlay content in a transparent Material so
+/// ListTile, TextField, InkWell and the other Material widgets work (and their
+/// ink is painted) in both the measurement pass and the animated pass.
+Widget _material(Widget child) =>
+    Material(type: MaterialType.transparency, child: child);

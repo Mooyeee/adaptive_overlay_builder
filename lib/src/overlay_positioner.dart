@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import 'overlay_alignment.dart';
 import 'overlay_position.dart';
@@ -338,16 +338,23 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
   @override
   Widget build(BuildContext context) {
     final p = _position;
-    final maxWidth = math.max(
+    final isVertical = p?.alignment.isVertical ?? widget.alignment.isVertical;
+    final crossWidth = math.max(
       0.0,
       p?.availableWidth ?? widget.overlaySize.width - widget.screenPadding * 2,
     );
 
-    final maxHeight = math.max(
+    final crossHeight = math.max(
       0.0,
       p?.availableHeight ??
           widget.overlaySize.height - widget.screenPadding * 2,
     );
+
+    // The cross axis stays inside the overlay, but the opening axis is left
+    // unconstrained: if the content does not fit it keeps its natural size and
+    // overflows the screen instead of being squashed into an overflow.
+    final maxWidth = isVertical ? crossWidth : double.infinity;
+    final maxHeight = isVertical ? double.infinity : crossHeight;
 
     // Keep the content laid out, but invisible, until the first measurement.
     // An unanimated child is measured; its animated parent must be outside.

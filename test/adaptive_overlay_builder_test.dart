@@ -424,32 +424,7 @@ void main() {
   });
 
   testWidgets('follows the anchor when its scrollable moves', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ListView(
-            children: [
-              const SizedBox(height: 250),
-              Center(
-                child: AdaptiveOverlayBuilder(
-                  blockOuterInteractions: false,
-                  child: (controller) => FilledButton(
-                    onPressed: controller.toggle,
-                    child: const Text('anchor'),
-                  ),
-                  overlay: (context, controller, position) => const SizedBox(
-                    width: 200,
-                    height: 100,
-                    child: Text('overlay content'),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 900),
-            ],
-          ),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_scrollHarness());
 
     await tester.tap(find.text('anchor'));
     await tester.pumpAndSettle();
@@ -463,4 +438,96 @@ void main() {
 
     expect(after.top, lessThan(before.top));
   });
+
+  testWidgets('blocks page scroll when blockOuterInteractions is true', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_scrollHarness(blockOuterInteractions: true));
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final before = tester.getRect(find.byType(OverlaySurface));
+
+    await tester.dragFrom(const Offset(50, 500), const Offset(0, -100));
+    await tester.pumpAndSettle();
+
+    final after = tester.getRect(find.byType(OverlaySurface));
+
+    expect(after.top, moreOrLessEquals(before.top));
+  });
+
+  testWidgets('follows the anchor when the window metrics change', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 600);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(_harness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final beforeAnchor = tester.getRect(find.byType(FilledButton));
+
+    tester.view.physicalSize = const Size(1000, 700);
+    await tester.pumpAndSettle();
+
+    final afterAnchor = tester.getRect(find.byType(FilledButton));
+    final afterSurface = tester.getRect(find.byType(OverlaySurface));
+
+    expect(afterAnchor.center.dx, isNot(beforeAnchor.center.dx));
+    expect(afterSurface.left, moreOrLessEquals(afterAnchor.left));
+    expect(afterSurface.top, moreOrLessEquals(afterAnchor.bottom));
+
+    // Shrinking keeps using fresh overlay bounds for clamping.
+    tester.view.physicalSize = const Size(300, 800);
+    await tester.pumpAndSettle();
+
+    final narrowAnchor = tester.getRect(find.byType(FilledButton));
+    final narrowSurface = tester.getRect(find.byType(OverlaySurface));
+
+    expect(narrowSurface.right, lessThanOrEqualTo(300));
+    expect(narrowSurface.top, moreOrLessEquals(narrowAnchor.bottom));
+  });
+
+  testWidgets('lets fixed content overflow instead of shrinking', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_harness(overlayHeight: 700));
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(find.byType(OverlaySurface)).height, 700);
+  });
+}
+
+Widget _scrollHarness({bool blockOuterInteractions = false}) {
+  return MaterialApp(
+    home: Scaffold(
+      body: ListView(
+        children: [
+          const SizedBox(height: 250),
+          Center(
+            child: AdaptiveOverlayBuilder(
+              blockOuterInteractions: blockOuterInteractions,
+              child: (controller) => FilledButton(
+                onPressed: controller.toggle,
+                child: const Text('anchor'),
+              ),
+              overlay: (context, controller, position) => const SizedBox(
+                width: 200,
+                height: 100,
+                child: Text('overlay content'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 900),
+        ],
+      ),
+    ),
+  );
 }

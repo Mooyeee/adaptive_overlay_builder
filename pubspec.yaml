@@ -1,8 +1,9 @@
 name: adaptive_overlay_builder
 description: >-
   Anchored overlay for Flutter that measures its content, flips its opening
-  direction and clamps itself to stay inside the available space.
-version: 0.1.1
+  direction and keeps the surface attached while it adapts to the available
+  space.
+version: 0.2.0
 homepage: https://github.com/Mooyeee/adaptive_overlay_builder
 repository: https://github.com/Mooyeee/adaptive_overlay_builder
 issue_tracker: https://github.com/Mooyeee/adaptive_overlay_builder/issues

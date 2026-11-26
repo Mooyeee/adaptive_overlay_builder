@@ -1,3 +1,19 @@
+## 0.2.0
+
+- `blockOuterInteractions` now defaults to `false`: the page behind the overlay
+  stays scrollable and interactive, and the overlay follows the anchor while it
+  scrolls. Set it to `true` to make the overlay modal.
+- The overlay no longer constrains its content along the opening axis. Fixed
+  content keeps its natural size and can overflow off-screen instead of being
+  squashed into an overflow; scrollable content should clamp itself with
+  `OverlayPosition.availableHeight` / `availableWidth`.
+- Overlays re-measure on window metric changes (resize, pixel ratio, insets),
+  so the surface stays attached to the anchor and clamping uses fresh bounds.
+- The package no longer depends on Material. `OverlaySurface` is built from
+  widgets primitives. Wrap Material content in a transparent `Material`
+  ancestor; the example app does it for its overlay content.
+- Add `OverlaySurface.shadowColor` and `AdaptiveOverlayBuilder.shadowColor`.
+
 ## 0.1.1
 
 - Fix README image URLs so the header banner and screenshots render on pub.dev.

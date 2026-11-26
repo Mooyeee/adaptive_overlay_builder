@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/readme_header.png" alt="Adaptive Overlay Builder — anchored overlays that measure, flip and clamp themselves" width="100%">
+  <img src="https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/readme_header.png" alt="Adaptive Overlay Builder — anchored overlays that measure, flip and follow the anchor" width="100%">
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <b>Anchored overlays that measure their content, flip when there is no room and clamp themselves to the screen.</b><br>
+  <b>Anchored overlays that measure their content, flip when there is no room and stay attached while the window changes.</b><br>
   With a surface whose shadow follows the reveal and is never cut off.
 </p>
 
@@ -25,9 +25,11 @@
 
 Anchored overlays for Flutter that adapt to the space around them.
 `AdaptiveOverlayBuilder` measures its content, flips to the opposite side when
-it does not fit, and clamps itself inside the screen. Use it to build dropdown
-menus, popovers, autocomplete panels, command palettes and context menus
-without hard-coding positions.
+it does not fit and keeps the surface attached to the anchor. It stays inside
+the screen on the cross axis, but lets fixed content keep its size and overflow
+off-screen along the opening axis. Use it to build dropdown menus, popovers,
+autocomplete panels, command palettes and context menus without hard-coding
+positions.
 
 ## Features
 
@@ -35,8 +37,11 @@ without hard-coding positions.
   center or end of the anchor.
 - **Automatic flipping** — if the preferred side is too small, the overlay
   opens on the larger side.
-- **Screen clamping** — the content is constrained to the available space and
-  kept inside the screen padding.
+- **Screen-aware overflow** — the overlay stays inside the screen on the cross
+  axis, while on the opening axis it keeps its natural size and can overflow
+  off-screen instead of being squashed into an overflow.
+- **Resize aware** — overlays re-measure when the window metrics change, so the
+  surface stays on the anchor and clamping uses the new bounds.
 - **Shadow-friendly** — the surface is drawn outside the reveal clip, so its
   shadow and elevation follow the growing card and are never cut off.
 - **Directional shadow** — the surface shadow is offset towards the reveal
@@ -53,7 +58,8 @@ without hard-coding positions.
 - **Backdrop filter** — optional and animated through the opening progress.
 - **OverlayPortal-ready** — `Tooltip`, `MenuAnchor` and `DropdownMenu` work
   inside the overlay content.
-- **Outside-tap dismissal** and optional pointer blocking.
+- **Outside-tap dismissal** and optional modal blocking
+  (`blockOuterInteractions`).
 - **RTL aware** — start/end alignments resolve with the text direction.
 - **Themed** — inherited themes from the anchor are captured for the overlay.
 
@@ -234,6 +240,13 @@ surfaceBuilder: (context, child, reveal) => PhysicalModel(
 The surface must not add padding around `child`: the overlay is measured from
 the content, so put padding inside the content instead.
 
+The package has no Material dependency. If the content uses Material widgets
+(`ListTile`, `TextField`, `InkWell`, ...), wrap the content in a transparent
+`Material` inside the `overlay` builder. The content is also built once without
+the surface, to measure it, so a `Material` provided only by `surfaceBuilder`
+would be missing during that pass. The example app wraps its overlay content in
+a transparent `Material`.
+
 Return `child` unchanged to draw no surface:
 
 ```dart
@@ -266,6 +279,11 @@ visible to the user. The position also exposes `availableWidth`, `size`, the
 resolved `alignment`, `isAbove` and the anchor center coordinates
 `targetCenterX` / `targetCenterY` (useful to draw an arrow or a caret).
 
+The content is not clamped along the opening axis: a fixed panel keeps its
+natural size and may extend off-screen instead of overflowing internally. Use
+`availableHeight`/`availableWidth` when you want scrollable content to fit the
+remaining space.
+
 If you want a fixed header (for example a search field) and a list that scrolls
 only when needed, use a shrink-wrapped `Column`:
 
@@ -296,7 +314,8 @@ overlay: (context, controller, position) {
 
 The overlay takes only the height it needs, and the list scrolls up to
 `availableHeight` when it grows. This is exactly what the resizing city picker
-in the example does.
+in the example does. Without a constraint, fixed content keeps its natural size
+and can extend off-screen instead of being squashed.
 
 ### Backdrop filter and animations
 
@@ -315,9 +334,13 @@ AdaptiveOverlayBuilder(
 ```
 
 The filter receives the opening progress (0 → 1) and is drawn behind the
-overlay content. `blockOuterInteractions` controls whether widgets under the
-backdrop can still receive gestures, and `dismissOnOutsideTap` controls whether
-a tap outside closes the overlay.
+overlay content. `dismissOnOutsideTap` controls whether a tap outside closes
+the overlay.
+
+`blockOuterInteractions` controls whether the backdrop intercepts gestures.
+It defaults to false, so the page behind the overlay can still be scrolled
+while the overlay is open; the overlay follows the anchor when the page
+scrolls. Set it to true to make the overlay modal.
 
 ### Controller
 
