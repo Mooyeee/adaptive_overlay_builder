@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/readme_header.png" alt="Adaptive Overlay Builder — anchored overlays that measure, flip and clamp themselves" width="100%">
+  <img src="https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/readme_header.png" alt="Adaptive Overlay Builder — anchored overlays that measure, flip and clamp themselves" width="100%">
 </p>
 
 <p align="center">
@@ -60,27 +60,27 @@ without hard-coding positions.
 ## Screenshots
 
 <p align="center">
-  <a href="assets/scrollable.jpg"><img src="assets/scrollable.jpg" alt="Adaptive Overlay Builder example with the scrollable workspace menu open" width="100%"></a>
+  <a href="https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/scrollable.jpg"><img src="https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/scrollable.jpg" alt="Adaptive Overlay Builder example with the scrollable workspace menu open" width="100%"></a>
 </p>
 <p align="center"><sub><b>The example app</b> — a scrollable workspace menu anchored to a button.</sub></p>
 
 | Search suggestions | Filtered to one result |
 | :---: | :---: |
-| [![Search suggestions with the full city list](assets/city.jpg)](assets/city.jpg) | [![Search filtered to one result](assets/city-filtered.jpg)](assets/city-filtered.jpg) |
+| [![Search suggestions with the full city list](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/city.jpg)](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/city.jpg) | [![Search filtered to one result](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/city-filtered.jpg)](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/city-filtered.jpg) |
 | Live filtering while you type. | The overlay shrinks to the space it needs. |
 
 | Profile popover | Overlap mode |
 | :---: | :---: |
-| [![Profile popover with blurred backdrop](assets/blur.jpg)](assets/blur.jpg) | [![Overlap mode panel](assets/overlap.jpg)](assets/overlap.jpg) |
+| [![Profile popover with blurred backdrop](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/blur.jpg)](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/blur.jpg) | [![Overlap mode panel](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/overlap.jpg)](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/overlap.jpg) |
 | Blurred backdrop and rich content. | The surface starts from the anchor center. |
 
 | Draggable anchor | Preferred side changed |
 | :---: | :---: |
-| [![Draggable anchor with the flip panel open](assets/drag.jpg)](assets/drag.jpg) | [![Draggable anchor after changing the preferred side](assets/drag-realigned.jpg)](assets/drag-realigned.jpg) |
+| [![Draggable anchor with the flip panel open](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/drag.jpg)](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/drag.jpg) | [![Draggable anchor after changing the preferred side](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/drag-realigned.jpg)](https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/drag-realigned.jpg) |
 | Drag it anywhere, then tap to open. | Change the preferred side while it is open. |
 
 <p align="center">
-  <a href="assets/directions.jpg"><img src="assets/directions.jpg" alt="All four direction overlays open at once" width="100%"></a>
+  <a href="https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/directions.jpg"><img src="https://raw.githubusercontent.com/Mooyeee/adaptive_overlay_builder/main/assets/directions.jpg" alt="All four direction overlays open at once" width="100%"></a>
 </p>
 <p align="center"><sub><b>Every direction</b> — “Open all four” opens every overlay in one frame for a single screenshot.</sub></p>
 
