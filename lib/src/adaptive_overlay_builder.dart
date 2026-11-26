@@ -195,13 +195,14 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
 }
 
 class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
-  final _link = LayerLink();
   final _targetKey = GlobalKey();
   final _controller = OverlayController();
   final _entryKey = GlobalKey<_OverlayEntryContentState>();
   OverlayEntry? _entry;
+  ScrollPosition? _scrollPosition;
   bool _closing = false;
   bool _rebuildScheduled = false;
+  int _positionRevision = 0;
 
   @override
   void initState() {
@@ -212,11 +213,14 @@ class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
   @override
   void didUpdateWidget(covariant AdaptiveOverlayBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _positionRevision++;
     _scheduleOverlayRebuild();
   }
 
   @override
   void dispose() {
+    _scrollPosition?.removeListener(_onScroll);
+    _scrollPosition = null;
     _entry?.remove();
     _entry?.dispose();
     _entry = null;
@@ -242,6 +246,12 @@ class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
     });
   }
 
+  void _onScroll() {
+    if (_entry == null) return;
+    _positionRevision++;
+    _scheduleOverlayRebuild();
+  }
+
   /// Inserts the overlay entry and starts the opening animation.
   void open() {
     if (_entry != null) {
@@ -256,6 +266,9 @@ class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
     final overlay = Overlay.of(context, rootOverlay: widget.useRootOverlay);
     final themes = InheritedTheme.capture(from: context, to: overlay.context);
     _closing = false;
+    _scrollPosition?.removeListener(_onScroll);
+    _scrollPosition = Scrollable.maybeOf(context)?.position;
+    _scrollPosition?.addListener(_onScroll);
     _entry = OverlayEntry(
       builder: (entryContext) => themes.wrap(
         _OverlayEntryContent(
@@ -279,6 +292,8 @@ class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
   }
 
   void _remove() {
+    _scrollPosition?.removeListener(_onScroll);
+    _scrollPosition = null;
     final entry = _entry;
     _entry = null;
     _closing = false;
@@ -288,9 +303,8 @@ class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
   }
 
   @override
-  Widget build(BuildContext context) => CompositedTransformTarget(
+  Widget build(BuildContext context) => KeyedSubtree(
         key: _targetKey,
-        link: _link,
         child: widget.child(_controller),
       );
 }
@@ -373,9 +387,9 @@ class _OverlayEntryContentState extends State<_OverlayEntryContent>
             ),
           ),
           OverlayPositioner(
-            link: owner._link,
             targetKey: owner._targetKey,
             overlaySize: widget.overlaySize,
+            positionRevision: owner._positionRevision,
             alignment: config.alignment,
             anchorMode: config.anchorMode,
             offset: config.offset,

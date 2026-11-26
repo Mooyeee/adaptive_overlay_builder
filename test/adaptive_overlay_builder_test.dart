@@ -48,6 +48,8 @@ Widget _harness({
   );
 }
 
+void _noop() {}
+
 void main() {
   testWidgets('is closed initially', (tester) async {
     await tester.pumpWidget(_harness());
@@ -309,5 +311,156 @@ void main() {
 
     expect(resolved!.alignment, OverlayAlignment.topStart);
     expect(resolved!.isAbove, isTrue);
+
+    final anchorRect = tester.getRect(find.byType(FilledButton));
+    final surfaceRect = tester.getRect(find.byType(OverlaySurface));
+    expect(surfaceRect.bottom, moreOrLessEquals(anchorRect.top));
+  });
+
+  testWidgets('anchors the surface below the anchor', (tester) async {
+    await tester.pumpWidget(_harness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final anchorRect = tester.getRect(find.byType(FilledButton));
+    final surfaceRect = tester.getRect(find.byType(OverlaySurface));
+
+    expect(surfaceRect.top, moreOrLessEquals(anchorRect.bottom));
+    expect(surfaceRect.left, moreOrLessEquals(anchorRect.left));
+  });
+
+  testWidgets('anchors the surface beside the anchor', (tester) async {
+    await tester.pumpWidget(
+      _harness(alignment: OverlayAlignment.rightCenter),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final anchorRect = tester.getRect(find.byType(FilledButton));
+    final surfaceRect = tester.getRect(find.byType(OverlaySurface));
+
+    expect(surfaceRect.left, moreOrLessEquals(anchorRect.right));
+    expect(
+      surfaceRect.center.dy,
+      moreOrLessEquals(anchorRect.center.dy),
+    );
+  });
+
+  testWidgets('supports OverlayPortal widgets such as Tooltip inside', (
+    tester,
+  ) async {
+    final tooltipKey = GlobalKey<TooltipState>();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: AdaptiveOverlayBuilder(
+              child: (controller) => FilledButton(
+                onPressed: controller.toggle,
+                child: const Text('anchor'),
+              ),
+              overlay: (context, controller, position) => Tooltip(
+                key: tooltipKey,
+                message: 'Helpful',
+                triggerMode: TooltipTriggerMode.manual,
+                child: const IconButton(
+                  onPressed: _noop,
+                  icon: Icon(Icons.info_outline),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(tooltipKey.currentState!.ensureTooltipVisible(), isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Helpful'), findsOneWidget);
+  });
+
+  testWidgets('supports MenuAnchor inside the overlay', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: AdaptiveOverlayBuilder(
+              child: (controller) => FilledButton(
+                onPressed: controller.toggle,
+                child: const Text('anchor'),
+              ),
+              overlay: (context, controller, position) => MenuAnchor(
+                menuChildren: [
+                  MenuItemButton(
+                    onPressed: _noop,
+                    child: const Text('Menu item'),
+                  ),
+                ],
+                builder: (context, menuController, child) => IconButton(
+                  onPressed: menuController.open,
+                  icon: const Icon(Icons.more_horiz),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Menu item'), findsOneWidget);
+  });
+
+  testWidgets('follows the anchor when its scrollable moves', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              const SizedBox(height: 250),
+              Center(
+                child: AdaptiveOverlayBuilder(
+                  blockOuterInteractions: false,
+                  child: (controller) => FilledButton(
+                    onPressed: controller.toggle,
+                    child: const Text('anchor'),
+                  ),
+                  overlay: (context, controller, position) => const SizedBox(
+                    width: 200,
+                    height: 100,
+                    child: Text('overlay content'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 900),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final before = tester.getRect(find.byType(OverlaySurface));
+
+    await tester.dragFrom(const Offset(50, 500), const Offset(0, -100));
+    await tester.pumpAndSettle();
+
+    final after = tester.getRect(find.byType(OverlaySurface));
+
+    expect(after.top, lessThan(before.top));
   });
 }

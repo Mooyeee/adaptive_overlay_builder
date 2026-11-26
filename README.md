@@ -6,6 +6,7 @@
   <a href="https://pub.dev/packages/adaptive_overlay_builder"><img src="https://img.shields.io/pub/v/adaptive_overlay_builder.svg" alt="pub package"></a>
   <a href="https://pub.dev/packages/adaptive_overlay_builder/score"><img src="https://img.shields.io/pub/likes/adaptive_overlay_builder" alt="pub likes"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7fffbd.svg" alt="MIT license"></a>
+  <a href="https://github.com/Mooyeee/adaptive_overlay_builder"><img src="https://img.shields.io/badge/GitHub-Mooyeee-181717?logo=github" alt="GitHub"></a>
   <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-%E2%89%A53.27-02569B?logo=flutter" alt="Flutter 3.27+"></a>
 </p>
 
@@ -50,6 +51,8 @@ without hard-coding positions.
   directional shadow; `surfaceBuilder` exposes `OverlayRevealInfo` for fully
   custom surfaces.
 - **Backdrop filter** — optional and animated through the opening progress.
+- **OverlayPortal-ready** — `Tooltip`, `MenuAnchor` and `DropdownMenu` work
+  inside the overlay content.
 - **Outside-tap dismissal** and optional pointer blocking.
 - **RTL aware** — start/end alignments resolve with the text direction.
 - **Themed** — inherited themes from the anchor are captured for the overlay.
@@ -361,11 +364,6 @@ flutter run -d chrome
   popovers and tooltip-style content rather than full dialogs.
 - If you animate the overlay content yourself, keep the animated wrapper
   outside the measured child; the builder measures the unanimated content.
-- Widgets that open their own `OverlayPortal` inside the overlay content (for
-  example `Tooltip`, `MenuAnchor` or `DropdownMenu`) are not supported yet:
-  the follower-based positioning cannot compute their paint transform and
-  Flutter may assert in debug mode. Use `Semantics` labels for icon buttons
-  and render menus directly in the content.
 
 ## License
 

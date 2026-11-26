@@ -1173,16 +1173,13 @@ class _ReactionsDemoState extends State<_ReactionsDemo> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (icon, label, color) in _reactions)
-              Semantics(
-                label: label,
-                button: true,
-                child: IconButton(
-                  onPressed: () {
-                    setState(() => _reaction = label);
-                    controller.close();
-                  },
-                  icon: Icon(icon, color: color),
-                ),
+              IconButton(
+                tooltip: label,
+                onPressed: () {
+                  setState(() => _reaction = label);
+                  controller.close();
+                },
+                icon: Icon(icon, color: color),
               ),
           ],
         ),
@@ -1635,13 +1632,10 @@ class _DraggableAnchorState extends State<_DraggableAnchor> {
                               ],
                             ),
                           ),
-                          Semantics(
-                            label: 'Close',
-                            button: true,
-                            child: IconButton(
-                              onPressed: controller.close,
-                              icon: const Icon(Icons.close_rounded, size: 20),
-                            ),
+                          IconButton(
+                            tooltip: 'Close',
+                            onPressed: controller.close,
+                            icon: const Icon(Icons.close_rounded, size: 20),
                           ),
                         ],
                       ),

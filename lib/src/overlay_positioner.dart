@@ -12,11 +12,11 @@ class OverlayPositioner extends StatefulWidget {
   /// Creates the widget that measures and positions the overlay content.
   const OverlayPositioner({
     super.key,
-    required this.link,
     required this.targetKey,
     required this.overlaySize,
     required this.contentBuilder,
     required this.transitionBuilder,
+    this.positionRevision = 0,
     this.alignment = OverlayAlignment.bottomStart,
     this.anchorMode = OverlayAnchorMode.adjacent,
     this.offset = Offset.zero,
@@ -24,14 +24,14 @@ class OverlayPositioner extends StatefulWidget {
     this.maintainAlignment = true,
   });
 
-  /// The layer link shared with the anchor.
-  final LayerLink link;
-
   /// The key of the anchor used to read its on-screen rectangle.
   final GlobalKey targetKey;
 
   /// The size of the overlay the content is inserted into.
   final Size overlaySize;
+
+  /// A counter that changes when the anchor may have moved.
+  final int positionRevision;
 
   /// Builds the overlay content.
   ///
@@ -71,6 +71,10 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
   OverlayPosition? _position;
   bool _scheduled = false;
   bool _forceAlignmentEvaluation = false;
+  double? _left;
+  double? _top;
+  double? _right;
+  double? _bottom;
 
   @override
   void initState() {
@@ -86,6 +90,7 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
       _forceAlignmentEvaluation = true;
     }
     if (widget.overlaySize != oldWidget.overlaySize ||
+        widget.positionRevision != oldWidget.positionRevision ||
         widget.alignment != oldWidget.alignment ||
         widget.offset != oldWidget.offset ||
         widget.anchorMode != oldWidget.anchorMode ||
@@ -117,6 +122,7 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
     final overlay =
         Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
     if (overlay == null || !overlay.hasSize) return;
+    final overlaySize = overlay.size;
     final targetTopLeft = target.localToGlobal(Offset.zero, ancestor: overlay);
     final rect = targetTopLeft & target.size;
     final size = content.size;
@@ -133,7 +139,7 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
 
     final spaceBelow = math.max(
       0.0,
-      widget.overlaySize.height -
+      overlaySize.height -
           (overlap ? rect.top : rect.bottom) -
           widget.screenPadding -
           math.max(0, widget.offset.dy),
@@ -148,7 +154,7 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
 
     final spaceRight = math.max(
       0.0,
-      widget.overlaySize.width -
+      overlaySize.width -
           (overlap ? rect.left : rect.right) -
           widget.screenPadding -
           math.max(0.0, widget.offset.dx),
@@ -212,7 +218,7 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
       minPosition = widget.screenPadding;
       maxPosition = math.max(
         minPosition,
-        widget.overlaySize.width - widget.screenPadding - size.width,
+        overlaySize.width - widget.screenPadding - size.width,
       );
 
       targetOrigin = rect.left;
@@ -229,13 +235,59 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
       minPosition = widget.screenPadding;
       maxPosition = math.max(
         minPosition,
-        widget.overlaySize.height - widget.screenPadding - size.height,
+        overlaySize.height - widget.screenPadding - size.height,
       );
 
       targetOrigin = rect.top;
     }
 
     final clampedPosition = naturalPosition.clamp(minPosition, maxPosition);
+
+    // The overlay is positioned directly in the overlay stack instead of
+    // using a CompositedTransformFollower. This keeps OverlayPortal-based
+    // widgets (Tooltip, MenuAnchor, DropdownMenu, ...) working inside the
+    // overlay content. The primary axis is anchored at the near edge so the
+    // reveal animation grows in the right direction.
+    _left = null;
+    _top = null;
+    _right = null;
+    _bottom = null;
+
+    if (isVertical) {
+      _left = clampedPosition;
+
+      final double nearEdge;
+      if (alignment.isAbove) {
+        nearEdge = (widget.anchorMode == OverlayAnchorMode.adjacent
+                ? rect.top
+                : rect.bottom) +
+            widget.offset.dy;
+        _bottom = overlaySize.height - nearEdge;
+      } else {
+        nearEdge = (widget.anchorMode == OverlayAnchorMode.adjacent
+                ? rect.bottom
+                : rect.top) +
+            widget.offset.dy;
+        _top = nearEdge;
+      }
+    } else {
+      _top = clampedPosition;
+
+      final double nearEdge;
+      if (alignment.isLeft) {
+        nearEdge = (widget.anchorMode == OverlayAnchorMode.adjacent
+                ? rect.left
+                : rect.right) +
+            widget.offset.dx;
+        _right = overlaySize.width - nearEdge;
+      } else {
+        nearEdge = (widget.anchorMode == OverlayAnchorMode.adjacent
+                ? rect.right
+                : rect.left) +
+            widget.offset.dx;
+        _left = nearEdge;
+      }
+    }
 
     final effectiveOffset = isVertical
         ? Offset(
@@ -258,7 +310,7 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
       offset: effectiveOffset,
       availableHeight: isVertical
           ? availableSpace
-          : widget.overlaySize.height - widget.screenPadding * 2,
+          : overlaySize.height - widget.screenPadding * 2,
       size: size,
       targetCenterX: isVertical
           ? rect.center.dx + widget.offset.dx - clampedPosition
@@ -266,7 +318,7 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
       targetCenterY:
           isVertical ? rect.center.dy : rect.center.dy - clampedPosition,
       availableWidth: isVertical
-          ? widget.overlaySize.width - widget.screenPadding * 2
+          ? overlaySize.width - widget.screenPadding * 2
           : availableSpace,
     );
 
@@ -297,31 +349,13 @@ class _OverlayPositionerState extends State<OverlayPositioner> {
           widget.overlaySize.height - widget.screenPadding * 2,
     );
 
-    final initialTarget = widget.alignment.targetAnchor(
-      Directionality.of(context),
-      widget.anchorMode,
-    );
-
-    final initialFollower = widget.alignment.followerAnchor(
-      Directionality.of(context),
-    );
-
-    final isVertical = widget.alignment.isVertical;
-
     // Keep the content laid out, but invisible, until the first measurement.
     // An unanimated child is measured; its animated parent must be outside.
-    return CompositedTransformFollower(
-      link: widget.link,
-      showWhenUnlinked: false,
-      targetAnchor: p?.targetAnchor ??
-          (isVertical
-              ? Alignment(-1, initialTarget.y)
-              : Alignment(initialTarget.x, -1)),
-      followerAnchor: p?.followerAnchor ??
-          (isVertical
-              ? Alignment(-1, initialFollower.y)
-              : Alignment(initialFollower.x, -1)),
-      offset: p?.offset ?? widget.offset,
+    return Positioned(
+      left: p == null ? 0.0 : _left,
+      top: p == null ? 0.0 : _top,
+      right: p == null ? null : _right,
+      bottom: p == null ? null : _bottom,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
         child: NotificationListener<SizeChangedLayoutNotification>(
