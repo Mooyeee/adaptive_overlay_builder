@@ -1,0 +1,30 @@
+name: adaptive_overlay_builder
+description: >-
+  Anchored overlay for Flutter that measures its content, flips its opening
+  direction and clamps itself to stay inside the available space.
+version: 0.1.0
+
+# TODO: Replace the placeholders below with your public repository before
+# publishing. Pub.dev uses these links on the package page.
+# repository: https://github.com/<your-username>/adaptive_overlay_builder
+# issue_tracker: https://github.com/<your-username>/adaptive_overlay_builder/issues
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+topics:
+  - overlay
+  - popover
+  - dropdown
+  - widget
+  - ui

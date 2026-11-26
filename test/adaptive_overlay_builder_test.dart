@@ -1,0 +1,313 @@
+import 'package:adaptive_overlay_builder/adaptive_overlay_builder.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Widget _harness({
+  OverlayAlignment alignment = OverlayAlignment.bottomStart,
+  Alignment anchorAlignment = Alignment.center,
+  bool dismissOnOutsideTap = true,
+  bool blockOuterInteractions = true,
+  bool maintainAlignment = true,
+  double overlayHeight = 100,
+  Widget Function(BuildContext context, Widget child, OverlayRevealInfo reveal)?
+      surfaceBuilder,
+  void Function(OverlayController controller)? onController,
+  void Function(OverlayPosition? position)? onPosition,
+}) {
+  return MaterialApp(
+    home: Scaffold(
+      body: Align(
+        alignment: anchorAlignment,
+        child: AdaptiveOverlayBuilder(
+          alignment: alignment,
+          dismissOnOutsideTap: dismissOnOutsideTap,
+          blockOuterInteractions: blockOuterInteractions,
+          maintainAlignment: maintainAlignment,
+          surfaceBuilder: surfaceBuilder,
+          child: (controller) {
+            onController?.call(controller);
+            return FilledButton(
+              onPressed: controller.toggle,
+              child: const Text('anchor'),
+            );
+          },
+          overlay: (context, controller, position) {
+            onPosition?.call(position);
+            return SizedBox(
+              width: 200,
+              height: overlayHeight,
+              child: TextButton(
+                onPressed: controller.close,
+                child: const Text('overlay content'),
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('is closed initially', (tester) async {
+    await tester.pumpWidget(_harness());
+
+    expect(find.text('anchor'), findsOneWidget);
+    expect(find.text('overlay content'), findsNothing);
+  });
+
+  testWidgets('opens when the anchor is tapped', (tester) async {
+    await tester.pumpWidget(_harness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('overlay content'), findsOneWidget);
+  });
+
+  testWidgets('closes when the anchor is tapped again', (tester) async {
+    await tester.pumpWidget(
+      _harness(dismissOnOutsideTap: false, blockOuterInteractions: false),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+    expect(find.text('overlay content'), findsOneWidget);
+
+    // The translucent backdrop lets the tap through to the anchor, which
+    // toggles the overlay closed.
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('overlay content'), findsNothing);
+  });
+
+  testWidgets('closes on outside tap', (tester) async {
+    await tester.pumpWidget(_harness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 590));
+    await tester.pumpAndSettle();
+
+    expect(find.text('overlay content'), findsNothing);
+  });
+
+  testWidgets('stays open on outside tap when disabled', (tester) async {
+    await tester.pumpWidget(_harness(dismissOnOutsideTap: false));
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 590));
+    await tester.pumpAndSettle();
+
+    expect(find.text('overlay content'), findsOneWidget);
+  });
+
+  testWidgets('can be closed from the overlay content', (tester) async {
+    await tester.pumpWidget(_harness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('overlay content'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('overlay content'), findsNothing);
+  });
+
+  testWidgets('updates the controller state', (tester) async {
+    late OverlayController controller;
+    await tester.pumpWidget(
+      _harness(
+        onController: (value) => controller = value,
+        onPosition: (_) {},
+      ),
+    );
+
+    expect(controller.isOpen, isFalse);
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+    expect(controller.isOpen, isTrue);
+
+    controller.close();
+    await tester.pumpAndSettle();
+    expect(controller.isOpen, isFalse);
+  });
+
+  testWidgets('flips when there is no room below the anchor', (tester) async {
+    OverlayPosition? resolved;
+    await tester.pumpWidget(
+      _harness(
+        alignment: OverlayAlignment.bottomStart,
+        anchorAlignment: Alignment.bottomCenter,
+        overlayHeight: 300,
+        onPosition: (position) {
+          if (position != null) resolved = position;
+        },
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(resolved, isNotNull);
+    expect(resolved!.alignment, OverlayAlignment.topStart);
+    expect(resolved!.isAbove, isTrue);
+    expect(resolved!.size.height, 300);
+  });
+
+  testWidgets('keeps the preferred alignment when it fits', (tester) async {
+    OverlayPosition? resolved;
+    await tester.pumpWidget(
+      _harness(
+        alignment: OverlayAlignment.bottomStart,
+        onPosition: (position) {
+          if (position != null) resolved = position;
+        },
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(resolved, isNotNull);
+    expect(resolved!.alignment, OverlayAlignment.bottomStart);
+    expect(resolved!.availableHeight, greaterThan(0));
+  });
+
+  testWidgets('wraps the overlay content in a default surface', (tester) async {
+    await tester.pumpWidget(_harness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OverlaySurface), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(OverlaySurface),
+        matching: find.text('overlay content'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('paints the surface outside the reveal clip', (tester) async {
+    await tester.pumpWidget(_harness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(OverlaySurface),
+        matching: find.byType(ClipRect),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.ancestor(
+        of: find.byType(OverlaySurface),
+        matching: find.byType(ClipRect),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('uses a custom surface builder', (tester) async {
+    await tester.pumpWidget(
+      _harness(
+        surfaceBuilder: (context, child, reveal) => DecoratedBox(
+          key: const Key('custom-surface'),
+          decoration: const BoxDecoration(color: Colors.amber),
+          child: child,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('custom-surface')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('custom-surface')),
+        matching: find.text('overlay content'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('passes the resolved reveal to the surface builder', (
+    tester,
+  ) async {
+    OverlayRevealInfo? received;
+    await tester.pumpWidget(
+      _harness(
+        anchorAlignment: Alignment.bottomCenter,
+        overlayHeight: 300,
+        surfaceBuilder: (context, child, reveal) {
+          received = reveal;
+          return OverlaySurface(reveal: reveal, child: child);
+        },
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(received, isNotNull);
+    expect(received!.alignment, OverlayAlignment.topStart);
+    expect(received!.edge, Alignment.bottomCenter);
+    expect(received!.growsUp, isTrue);
+  });
+
+  testWidgets('re-evaluates when the preferred alignment changes', (
+    tester,
+  ) async {
+    var alignment = OverlayAlignment.bottomStart;
+    OverlayPosition? resolved;
+    late StateSetter setAlignment;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setAlignment = setState;
+              return Align(
+                alignment: Alignment.center,
+                child: AdaptiveOverlayBuilder(
+                  alignment: alignment,
+                  child: (controller) => FilledButton(
+                    onPressed: controller.toggle,
+                    child: const Text('anchor'),
+                  ),
+                  overlay: (context, controller, position) {
+                    if (position != null) resolved = position;
+                    return const SizedBox(
+                      width: 200,
+                      height: 100,
+                      child: Text('overlay content'),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(resolved!.alignment, OverlayAlignment.bottomStart);
+
+    setAlignment(() => alignment = OverlayAlignment.topStart);
+    await tester.pumpAndSettle();
+
+    expect(resolved!.alignment, OverlayAlignment.topStart);
+    expect(resolved!.isAbove, isTrue);
+  });
+}

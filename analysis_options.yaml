@@ -1,0 +1,9 @@
+analyzer:
+  exclude:
+    - build/**
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # The package is published on pub.dev, so every public member needs docs.
+    public_member_api_docs: true

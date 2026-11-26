@@ -1,0 +1,19 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+coverage/
+doc/api/
+
+# Generated plugin registrants
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Lock files are not committed for packages
+pubspec.lock
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
