@@ -1,4 +1,5 @@
 import 'package:adaptive_overlay_builder/adaptive_overlay_builder.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,6 +9,7 @@ Widget _harness({
   bool dismissOnOutsideTap = true,
   bool blockOuterInteractions = true,
   bool maintainAlignment = true,
+  bool useRootOverlay = true,
   double overlayHeight = 100,
   Widget Function(BuildContext context, Widget child, OverlayRevealInfo reveal)?
       surfaceBuilder,
@@ -23,6 +25,7 @@ Widget _harness({
           dismissOnOutsideTap: dismissOnOutsideTap,
           blockOuterInteractions: blockOuterInteractions,
           maintainAlignment: maintainAlignment,
+          useRootOverlay: useRootOverlay,
           surfaceBuilder: surfaceBuilder,
           child: (controller) {
             onController?.call(controller);
@@ -493,6 +496,355 @@ void main() {
     expect(narrowSurface.top, moreOrLessEquals(narrowAnchor.bottom));
   });
 
+  testWidgets('follows the anchor in the same frame as the scroll', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(_scrollHarness(controller: controller));
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final before = tester.getRect(find.byType(OverlaySurface));
+
+    controller.jumpTo(80);
+
+    // A single frame is enough: the placement is resolved during layout from
+    // the anchor's current paint transform, without post-frame hops.
+    await tester.pump();
+
+    final after = tester.getRect(find.byType(OverlaySurface));
+
+    expect(after.top, lessThan(before.top));
+    expect(after.left, moreOrLessEquals(before.left));
+  });
+
+  testWidgets('follows an anchor moved by a paint transform', (tester) async {
+    var translation = Offset.zero;
+    late StateSetter setTranslation;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setTranslation = setState;
+              return Align(
+                alignment: Alignment.center,
+                child: FractionalTranslation(
+                  translation: translation,
+                  child: AdaptiveOverlayBuilder(
+                    child: (controller) => FilledButton(
+                      onPressed: controller.toggle,
+                      child: const Text('anchor'),
+                    ),
+                    overlay: (context, controller, position) => const SizedBox(
+                      width: 200,
+                      height: 100,
+                      child: Text('overlay content'),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final before = tester.getRect(find.byType(OverlaySurface));
+
+    // FractionalTranslation only changes a paint transform: no scrollable and
+    // no layout of the anchor subtree is involved.
+    setTranslation(() => translation = const Offset(0, -0.25));
+    await tester.pump();
+    await tester.pump();
+
+    final after = tester.getRect(find.byType(OverlaySurface));
+
+    expect(after.top, lessThan(before.top));
+  });
+
+  testWidgets('supports nested overlays with OverlayPortal widgets', (
+    tester,
+  ) async {
+    final innerTooltipKey = GlobalKey<TooltipState>();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: AdaptiveOverlayBuilder(
+              child: (controller) => FilledButton(
+                onPressed: controller.toggle,
+                child: const Text('outer anchor'),
+              ),
+              overlay: (context, outer, position) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AdaptiveOverlayBuilder(
+                    child: (controller) => FilledButton(
+                      onPressed: controller.toggle,
+                      child: const Text('inner anchor'),
+                    ),
+                    overlay: (context, inner, position) => Tooltip(
+                      key: innerTooltipKey,
+                      message: 'Inner help',
+                      triggerMode: TooltipTriggerMode.manual,
+                      child: const IconButton(
+                        onPressed: _noop,
+                        icon: Icon(Icons.info_outline),
+                      ),
+                    ),
+                  ),
+                  Tooltip(
+                    message: 'Outer help',
+                    child: IconButton(
+                      onPressed: _noop,
+                      icon: const Icon(Icons.help_outline),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('outer anchor'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('inner anchor'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('inner anchor'), findsOneWidget);
+    expect(innerTooltipKey.currentState, isNotNull);
+
+    expect(innerTooltipKey.currentState!.ensureTooltipVisible(), isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Inner help'), findsOneWidget);
+  });
+
+  testWidgets('closes when the anchor is unmounted', (tester) async {
+    var showAnchor = true;
+    late StateSetter setShowAnchor;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setShowAnchor = setState;
+              return Center(
+                child: showAnchor
+                    ? AdaptiveOverlayBuilder(
+                        child: (controller) => FilledButton(
+                          onPressed: controller.toggle,
+                          child: const Text('anchor'),
+                        ),
+                        overlay: (context, controller, position) =>
+                            const SizedBox(
+                          width: 200,
+                          height: 100,
+                          child: Text('overlay content'),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+    expect(find.text('overlay content'), findsOneWidget);
+
+    setShowAnchor(() => showAnchor = false);
+    await tester.pumpAndSettle();
+
+    expect(find.text('overlay content'), findsNothing);
+  });
+
+  testWidgets('can be closed right after opening', (tester) async {
+    late OverlayController controller;
+    await tester.pumpWidget(
+      _harness(onController: (value) => controller = value),
+    );
+
+    controller.open();
+    controller.close();
+    await tester.pumpAndSettle();
+
+    expect(find.text('overlay content'), findsNothing);
+    expect(controller.isOpen, isFalse);
+  });
+
+  testWidgets('can target the nearest overlay', (tester) async {
+    await tester.pumpWidget(_harness(useRootOverlay: false));
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final anchorRect = tester.getRect(find.byType(FilledButton));
+    final surfaceRect = tester.getRect(find.byType(OverlaySurface));
+
+    expect(surfaceRect.top, moreOrLessEquals(anchorRect.bottom));
+    expect(surfaceRect.left, moreOrLessEquals(anchorRect.left));
+  });
+
+  testWidgets('follows the anchor outside the screen by default', (
+    tester,
+  ) async {
+    final translation = ValueNotifier(Offset.zero);
+    addTearDown(translation.dispose);
+
+    await tester.pumpWidget(
+      _movableHarness(
+        translation: translation,
+        alignment: OverlayAlignment.rightCenter,
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    translation.value = const Offset(0, 400);
+    await tester.pump();
+    await tester.pump();
+
+    // The default follows the anchor on both axes, even outside the screen.
+    expect(tester.getRect(find.byType(OverlaySurface)).top, greaterThan(600));
+  });
+
+  testWidgets('can clamp the cross axis', (tester) async {
+    final translation = ValueNotifier(Offset.zero);
+    addTearDown(translation.dispose);
+
+    await tester.pumpWidget(
+      _movableHarness(
+        translation: translation,
+        alignment: OverlayAlignment.rightCenter,
+        overflowBehavior: OverlayOverflowBehavior.clamp,
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    translation.value = const Offset(0, 400);
+    await tester.pump();
+    await tester.pump();
+
+    final surface = tester.getRect(find.byType(OverlaySurface));
+
+    // rightCenter opens horizontally: the vertical (cross) axis is clamped.
+    expect(surface.bottom, lessThanOrEqualTo(600));
+  });
+
+  testWidgets('can clamp the opening axis to the screen', (tester) async {
+    final translation = ValueNotifier(Offset.zero);
+    addTearDown(translation.dispose);
+
+    await tester.pumpWidget(
+      _movableHarness(
+        translation: translation,
+        alignment: OverlayAlignment.bottomCenter,
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    translation.value = const Offset(0, 400);
+    await tester.pump();
+    await tester.pump();
+
+    // The default lets the opening axis follow the anchor off-screen.
+    expect(tester.getRect(find.byType(OverlaySurface)).top, greaterThan(600));
+
+    await tester.pumpWidget(
+      _movableHarness(
+        translation: translation,
+        alignment: OverlayAlignment.bottomCenter,
+        overflowBehavior: OverlayOverflowBehavior.clamp,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final surface = tester.getRect(find.byType(OverlaySurface));
+    expect(surface.bottom, lessThanOrEqualTo(600));
+  });
+
+  testWidgets('configures the overflow per screen axis', (tester) async {
+    final translation = ValueNotifier(Offset.zero);
+    addTearDown(translation.dispose);
+
+    await tester.pumpWidget(
+      _movableHarness(
+        translation: translation,
+        alignment: OverlayAlignment.bottomCenter,
+        overflowBehavior: const OverlayOverflowBehavior(
+          horizontal: OverlayAxisBehavior.overflow,
+          vertical: OverlayAxisBehavior.clamp,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    translation.value = const Offset(600, 400);
+    await tester.pump();
+    await tester.pump();
+
+    final surface = tester.getRect(find.byType(OverlaySurface));
+
+    // Horizontal is the cross axis here and overflows; vertical is the opening
+    // axis and is clamped.
+    expect(surface.left, greaterThan(800));
+    expect(surface.bottom, lessThanOrEqualTo(600));
+  });
+
+  testWidgets('preserves content state across the measurement pass', (
+    tester,
+  ) async {
+    var initCount = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: AdaptiveOverlayBuilder(
+              child: (controller) => FilledButton(
+                onPressed: controller.toggle,
+                child: const Text('anchor'),
+              ),
+              overlay: (context, controller, position) => _StatefulContent(
+                onInit: () => initCount++,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('stateful content'), findsOneWidget);
+    expect(initCount, 1);
+  });
+
   testWidgets('lets fixed content overflow instead of shrinking', (
     tester,
   ) async {
@@ -505,10 +857,14 @@ void main() {
   });
 }
 
-Widget _scrollHarness({bool blockOuterInteractions = false}) {
+Widget _scrollHarness({
+  bool blockOuterInteractions = false,
+  ScrollController? controller,
+}) {
   return MaterialApp(
     home: Scaffold(
       body: ListView(
+        controller: controller,
         children: [
           const SizedBox(height: 250),
           Center(
@@ -530,4 +886,61 @@ Widget _scrollHarness({bool blockOuterInteractions = false}) {
       ),
     ),
   );
+}
+
+Widget _movableHarness({
+  required ValueListenable<Offset> translation,
+  required OverlayAlignment alignment,
+  OverlayOverflowBehavior overflowBehavior = OverlayOverflowBehavior.follow,
+}) {
+  return MaterialApp(
+    home: Scaffold(
+      body: Center(
+        child: ValueListenableBuilder<Offset>(
+          valueListenable: translation,
+          builder: (context, offset, child) =>
+              Transform.translate(offset: offset, child: child),
+          child: AdaptiveOverlayBuilder(
+            alignment: alignment,
+            overflowBehavior: overflowBehavior,
+            child: (controller) => FilledButton(
+              onPressed: controller.toggle,
+              child: const Text('anchor'),
+            ),
+            overlay: (context, controller, position) => const SizedBox(
+              width: 100,
+              height: 100,
+              child: Text('overlay content'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _StatefulContent extends StatefulWidget {
+  const _StatefulContent({required this.onInit});
+
+  final VoidCallback onInit;
+
+  @override
+  State<_StatefulContent> createState() => _StatefulContentState();
+}
+
+class _StatefulContentState extends State<_StatefulContent> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      width: 200,
+      height: 100,
+      child: Text('stateful content'),
+    );
+  }
 }

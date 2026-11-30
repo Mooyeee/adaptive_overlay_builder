@@ -237,10 +237,22 @@ class _DemoContent extends StatelessWidget {
                       'is centered so each direction has room around it.',
                   child: const Center(child: _DirectionsDemo()),
                 ),
+                const SizedBox(height: 16),
+                _DemoCard(
+                  icon: Icons.open_with_rounded,
+                  accent: colors.secondary,
+                  title: 'Screen edges',
+                  description:
+                      'Same anchor, two policies. Open the overlay, then '
+                      'scroll the page: Follow keeps it glued to the anchor '
+                      'even outside the screen, Clamp stops it at the screen '
+                      'edge. The two axes can be configured independently.',
+                  child: const _OverflowDemo(),
+                ),
                 const SizedBox(height: 28),
                 Center(
                   child: Text(
-                    'adaptive_overlay_builder · v0.1.0',
+                    'adaptive_overlay_builder · v0.3.0',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -319,9 +331,9 @@ class _Hero extends StatelessWidget {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: Text(
-                  'Measure the content, flip when there is no room and clamp '
-                  'to the screen. The surface shadow follows the reveal, '
-                  'without ever being cut off.',
+                  'Measure the content, flip when there is no room and follow '
+                  'or clamp at the screen edges. The surface shadow follows '
+                  'the reveal, without ever being cut off.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onPrimary.withAlpha(220),
                     height: 1.5,
@@ -1323,6 +1335,130 @@ class _DirectionsDemoState extends State<_DirectionsDemo> {
   }
 }
 
+enum _OverflowChoice { follow, clamp }
+
+class _OverflowDemo extends StatefulWidget {
+  const _OverflowDemo();
+
+  @override
+  State<_OverflowDemo> createState() => _OverflowDemoState();
+}
+
+class _OverflowDemoState extends State<_OverflowDemo> {
+  _OverflowChoice _choice = _OverflowChoice.follow;
+
+  OverlayOverflowBehavior get _behavior => switch (_choice) {
+        _OverflowChoice.follow => OverlayOverflowBehavior.follow,
+        _OverflowChoice.clamp => OverlayOverflowBehavior.clamp,
+      };
+
+  String get _behaviorLabel => switch (_choice) {
+        _OverflowChoice.follow => 'Follow both axes',
+        _OverflowChoice.clamp => 'Clamp both axes',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AdaptiveOverlayBuilder(
+          alignment: OverlayAlignment.bottomCenter,
+          overflowBehavior: _behavior,
+          screenPadding: 12,
+          surfaceBuilder: (context, child, reveal) => _surface(
+            context,
+            reveal: reveal,
+            elevation: 14,
+            color: colors.secondaryContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: child,
+          ),
+          child: (controller) => SizedBox(
+            width: 190,
+            child: OutlinedButton.icon(
+              onPressed: controller.toggle,
+              icon: const Icon(Icons.open_in_full_rounded, size: 16),
+              label: const Text('Open and scroll'),
+            ),
+          ),
+          overlay: (context, controller, position) => _material(Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.swap_vert_rounded,
+                  size: 18,
+                  color: colors.onSecondaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _behaviorLabel,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.onSecondaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Now scroll the page',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSecondaryContainer,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: controller.close,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                ),
+              ],
+            ),
+          )),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Open the overlay, then scroll the page. Follow keeps it glued to the '
+          'anchor even off-screen; Clamp stops it at the screen edge.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final (choice, label) in const [
+              (_OverflowChoice.follow, 'Follow (default)'),
+              (_OverflowChoice.clamp, 'Clamp'),
+            ])
+              ChoiceChip(
+                label: Text(label, style: theme.textTheme.labelSmall),
+                selected: _choice == choice,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() => _choice = choice),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _DirectionButton extends StatelessWidget {
   const _DirectionButton({
     required this.alignment,
@@ -1512,6 +1648,8 @@ class _DraggableAnchorState extends State<_DraggableAnchor> {
             curve: Curves.easeOut,
             child: AdaptiveOverlayBuilder(
               alignment: _preferred,
+              // This demo is about flipping and clamping.
+              overflowBehavior: OverlayOverflowBehavior.clamp,
               screenPadding: 12,
               surfaceBuilder: (context, child, reveal) => _surface(
                 context,

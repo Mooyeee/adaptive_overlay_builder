@@ -37,9 +37,13 @@ positions.
   center or end of the anchor.
 - **Automatic flipping** — if the preferred side is too small, the overlay
   opens on the larger side.
-- **Screen-aware overflow** — the overlay stays inside the screen on the cross
-  axis, while on the opening axis it keeps its natural size and can overflow
-  off-screen instead of being squashed into an overflow.
+- **Screen-aware overflow** — the overlay follows its anchor on both axes by
+  default, even outside the screen. `overflowBehavior` clamps one or both axes
+  to the screen edge when you want it to stop there.
+- **Follows the anchor** — placement is resolved during layout from the
+  anchor's current paint transform, so the overlay stays attached within the
+  same frame while scrolling, animating or moving the anchor. No scroll
+  listener, no post-frame lag.
 - **Resize aware** — overlays re-measure when the window metrics change, so the
   surface stays on the anchor and clamping uses the new bounds.
 - **Shadow-friendly** — the surface is drawn outside the reveal clip, so its
@@ -57,11 +61,13 @@ positions.
   custom surfaces.
 - **Backdrop filter** — optional and animated through the opening progress.
 - **OverlayPortal-ready** — `Tooltip`, `MenuAnchor` and `DropdownMenu` work
-  inside the overlay content.
+  inside the overlay content, even when the overlay is itself nested in another
+  overlay.
 - **Outside-tap dismissal** and optional modal blocking
   (`blockOuterInteractions`).
 - **RTL aware** — start/end alignments resolve with the text direction.
-- **Themed** — inherited themes from the anchor are captured for the overlay.
+- **Themed** — the content inherits the anchor's context, including themes,
+  `DefaultTextStyle` and `MediaQuery`.
 
 ## Screenshots
 
@@ -185,6 +191,29 @@ AdaptiveOverlayBuilder(
 
 `adjacent` (default) places the overlay outside the anchor, touching its edge.
 `overlap` attaches it to the anchor center, so it sits on top of the anchor.
+
+### Screen edges
+
+By default the overlay follows the anchor on both axes, even when it leaves
+the screen. Use `overflowBehavior` to clamp one or both axes to the screen
+edge:
+
+```dart
+// Always stay inside the screen.
+overflowBehavior: OverlayOverflowBehavior.clamp,
+
+// Follow the anchor everywhere (the default).
+overflowBehavior: OverlayOverflowBehavior.follow,
+
+// Clamp horizontally, follow vertically.
+overflowBehavior: const OverlayOverflowBehavior(
+  horizontal: OverlayAxisBehavior.clamp,
+  vertical: OverlayAxisBehavior.overflow,
+),
+```
+
+The axes are absolute: they do not change when the overlay flips its opening
+direction. `screenPadding` sets the margin kept when clamping.
 
 ### Surface and shadows
 
@@ -387,6 +416,9 @@ flutter run -d chrome
   popovers and tooltip-style content rather than full dialogs.
 - If you animate the overlay content yourself, keep the animated wrapper
   outside the measured child; the builder measures the unanimated content.
+- The overlay is hosted by an `OverlayPortal` owned by the anchor. If the
+  anchor is unmounted while the overlay is open (for example a list item is
+  recycled), the overlay closes with it.
 
 ## License
 

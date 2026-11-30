@@ -61,4 +61,32 @@ class OverlayPosition {
 
   /// The alignment used by the reveal animation.
   Alignment get animationAlignment => alignment.revealAlignment;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is OverlayPosition &&
+        other.alignment == alignment &&
+        other.targetAnchor == targetAnchor &&
+        other.followerAnchor == followerAnchor &&
+        other.offset == offset &&
+        other.availableHeight == availableHeight &&
+        other.size == size &&
+        other.targetCenterX == targetCenterX &&
+        other.targetCenterY == targetCenterY &&
+        other.availableWidth == availableWidth;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        alignment,
+        targetAnchor,
+        followerAnchor,
+        offset,
+        availableHeight,
+        size,
+        targetCenterX,
+        targetCenterY,
+        availableWidth,
+      );
 }

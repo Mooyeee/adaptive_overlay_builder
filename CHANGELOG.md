@@ -1,3 +1,28 @@
+## 0.3.0
+
+- The overlay is now hosted by an `OverlayPortal` instead of a raw
+  `OverlayEntry`, and its placement is resolved during layout from the anchor's
+  current paint transform. The overlay follows its anchor within the same frame
+  while scrolling or while the anchor is moved by a transform or animation: no
+  more post-frame hops and no dependency on `Scrollable.maybeOf`.
+- Removed the scroll listener and the metrics observer: following the anchor
+  works with any scrollable (including nested ones) and with any ancestor
+  movement.
+- Nested overlays work: `Tooltip`, `MenuAnchor`, `DropdownMenu` and another
+  `AdaptiveOverlayBuilder` can live inside the overlay content without
+  `RenderFollowerLayer` assertions.
+- The overlay content now inherits the anchor's context (themes, `MediaQuery`
+  and inherited widgets) directly, like any `OverlayPortal`.
+- If the anchor is unmounted (for example a list item is recycled), the overlay
+  is closed with it instead of staying at a stale position.
+- Closing the overlay in the same frame it was opened no longer leaves an empty
+  overlay mounted.
+- Add `overflowBehavior` (`OverlayOverflowBehavior` / `OverlayAxisBehavior`) to
+  choose, per screen axis, whether the overlay follows the anchor outside the
+  screen or stops at the screen edge. The default follows the anchor on both
+  axes; pass `OverlayOverflowBehavior.clamp` to keep the overlay on screen.
+- `OverlayPosition` implements `==` / `hashCode`.
+
 ## 0.2.0
 
 - `blockOuterInteractions` now defaults to `false`: the page behind the overlay

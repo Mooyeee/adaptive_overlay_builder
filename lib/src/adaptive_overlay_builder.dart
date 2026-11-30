@@ -6,6 +6,7 @@ import 'overlay_alignment.dart';
 import 'overlay_animated_section.dart';
 import 'overlay_backdrop.dart';
 import 'overlay_controller.dart';
+import 'overlay_overflow.dart';
 import 'overlay_position.dart';
 import 'overlay_positioner.dart';
 import 'overlay_reveal_info.dart';
@@ -51,6 +52,7 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
     this.surfaceBuilder,
     this.alignment = OverlayAlignment.bottomStart,
     this.anchorMode = OverlayAnchorMode.adjacent,
+    this.overflowBehavior = OverlayOverflowBehavior.follow,
     this.offset = Offset.zero,
     this.screenPadding = 8,
     this.backdropFilter,
@@ -67,8 +69,6 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
   ///
   /// The provided [OverlayController] can be used to open, close,
   /// or toggle the overlay.
-  ///
-  /// The child is automatically wrapped in a [CompositedTransformTarget].
   final Widget Function(OverlayController controller) child;
 
   /// Builds the content displayed inside the overlay.
@@ -132,6 +132,18 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
   ///
   /// Defaults to [OverlayAnchorMode.adjacent].
   final OverlayAnchorMode anchorMode;
+
+  /// How the overlay behaves on each screen axis when the anchor approaches
+  /// the edges of the screen.
+  ///
+  /// Defaults to [OverlayOverflowBehavior.follow]: the overlay keeps following
+  /// the anchor on both axes and may leave the screen.
+  ///
+  /// Pass [OverlayOverflowBehavior.clamp] to keep the overlay always inside
+  /// the screen, or a custom [OverlayOverflowBehavior] to configure the two
+  /// screen axes independently (for example clamp horizontally and follow
+  /// vertically).
+  final OverlayOverflowBehavior overflowBehavior;
 
   /// Additional offset applied to the overlay's position.
   ///
@@ -201,151 +213,119 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
   State<AdaptiveOverlayBuilder> createState() => _AdaptiveOverlayBuilderState();
 }
 
-class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder>
-    with WidgetsBindingObserver {
+class _AdaptiveOverlayBuilderState extends State<AdaptiveOverlayBuilder> {
   final _targetKey = GlobalKey();
   final _controller = OverlayController();
-  final _entryKey = GlobalKey<_OverlayEntryContentState>();
-  OverlayEntry? _entry;
-  ScrollPosition? _scrollPosition;
+  final _portal = OverlayPortalController();
+  final _contentKey = GlobalKey<_OverlayContentState>();
+  bool _open = false;
   bool _closing = false;
-  bool _rebuildScheduled = false;
-  int _positionRevision = 0;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _controller.bind(open, close);
   }
 
   @override
-  void didChangeMetrics() {
-    if (_entry == null) return;
-    _positionRevision++;
-    _scheduleOverlayRebuild();
-  }
-
-  @override
-  void didUpdateWidget(covariant AdaptiveOverlayBuilder oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _positionRevision++;
-    _scheduleOverlayRebuild();
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _scrollPosition?.removeListener(_onScroll);
-    _scrollPosition = null;
-    _entry?.remove();
-    _entry?.dispose();
-    _entry = null;
     _controller
       ..unbind()
       ..dispose();
     super.dispose();
   }
 
-  /// Marks the overlay content for a rebuild.
-  void rebuildOverlay() => _entry?.markNeedsBuild();
-
-  void _scheduleOverlayRebuild() {
-    if (_rebuildScheduled || _entry == null) return;
-
-    _rebuildScheduled = true;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _rebuildScheduled = false;
-
-      if (!mounted || _entry == null) return;
-      rebuildOverlay();
-    });
-  }
-
-  void _onScroll() {
-    if (_entry == null) return;
-    _positionRevision++;
-    _scheduleOverlayRebuild();
-  }
-
-  /// Inserts the overlay entry and starts the opening animation.
+  /// Shows the overlay and starts the opening animation.
   void open() {
-    if (_entry != null) {
+    if (_open) {
       if (_closing) {
         _closing = false;
-        _entryKey.currentState?.reopen();
+        _contentKey.currentState?.reopen();
       }
 
       return;
     }
 
-    final overlay = Overlay.of(context, rootOverlay: widget.useRootOverlay);
-    final themes = InheritedTheme.capture(from: context, to: overlay.context);
+    _open = true;
     _closing = false;
-    _scrollPosition?.removeListener(_onScroll);
-    _scrollPosition = Scrollable.maybeOf(context)?.position;
-    _scrollPosition?.addListener(_onScroll);
-    _entry = OverlayEntry(
-      builder: (entryContext) => themes.wrap(
-        _OverlayEntryContent(
-          key: _entryKey,
-          owner: this,
-          overlaySize:
-              (overlay.context.findRenderObject() as RenderBox?)?.size ??
-                  Size.zero,
-        ),
-      ),
-    );
-    overlay.insert(_entry!);
+    _portal.show();
     _controller.setOpen(true);
   }
 
   /// Starts the overlay's closing animation.
   void close() {
-    if (_entry == null || _closing) return;
+    if (!_open || _closing) return;
     _closing = true;
-    _entryKey.currentState?.dismiss();
+
+    final content = _contentKey.currentState;
+    if (content == null) {
+      // Closed before the overlay child was mounted.
+      _remove();
+      return;
+    }
+
+    content.dismiss();
   }
 
   void _remove() {
-    _scrollPosition?.removeListener(_onScroll);
-    _scrollPosition = null;
-    final entry = _entry;
-    _entry = null;
+    if (!_open) return;
+    _open = false;
     _closing = false;
-    entry?.remove();
-    entry?.dispose();
+    _portal.hide();
     _controller.setOpen(false);
   }
 
   @override
-  Widget build(BuildContext context) => KeyedSubtree(
-        key: _targetKey,
-        child: widget.child(_controller),
+  Widget build(BuildContext context) {
+    final child = KeyedSubtree(
+      key: _targetKey,
+      child: widget.child(_controller),
+    );
+
+    Widget overlayChild(BuildContext context) => _OverlayContent(
+          key: _contentKey,
+          owner: this,
+        );
+
+    if (widget.useRootOverlay) {
+      // `targetsRootOverlay` is deprecated after Flutter 3.33, but it is the
+      // only way to target the root overlay when supporting Flutter 3.27.
+      // ignore: deprecated_member_use
+      return OverlayPortal.targetsRootOverlay(
+        controller: _portal,
+        overlayChildBuilder: overlayChild,
+        child: child,
       );
+    }
+
+    return OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: overlayChild,
+      child: child,
+    );
+  }
 }
 
-class _OverlayEntryContent extends StatefulWidget {
-  const _OverlayEntryContent({
+class _OverlayContent extends StatefulWidget {
+  const _OverlayContent({
     super.key,
     required this.owner,
-    required this.overlaySize,
   });
 
   final _AdaptiveOverlayBuilderState owner;
-  final Size overlaySize;
 
   @override
-  State<_OverlayEntryContent> createState() => _OverlayEntryContentState();
+  State<_OverlayContent> createState() => _OverlayContentState();
 }
 
-class _OverlayEntryContentState extends State<_OverlayEntryContent>
+class _OverlayContentState extends State<_OverlayContent>
     with SingleTickerProviderStateMixin {
   late final AnimationController _backdrop = AnimationController(
     vsync: this,
     duration: widget.owner.widget.animationDuration,
   );
+  final _contentKey = GlobalKey();
+  OverlayPosition? _position;
   bool _expanded = false;
   bool _ready = false;
 
@@ -383,21 +363,62 @@ class _OverlayEntryContentState extends State<_OverlayEntryContent>
     });
   }
 
+  void _onPositionResolved(OverlayPosition position) {
+    if (!mounted || position == _position) return;
+    setState(() => _position = position);
+  }
+
+  Widget _buildContent(BuildContext context) {
+    final config = widget.owner.widget;
+    return KeyedSubtree(
+      key: _contentKey,
+      child: config.overlay(context, widget.owner._controller, _position),
+    );
+  }
+
+  Widget _buildTransition(
+    BuildContext context,
+    OverlayPosition position,
+    Widget child,
+  ) {
+    final config = widget.owner.widget;
+    if (!_ready) _onReady();
+    return OverlayAnimatedSection(
+      expand: _expanded,
+      reveal: OverlayRevealInfo(position.alignment),
+      duration: config.animationDuration,
+      curve: config.animationCurve,
+      animationDismissed: widget.owner._remove,
+      surfaceBuilder: config.surfaceBuilder ??
+          (context, child, reveal) => OverlaySurface(
+                reveal: reveal,
+                shadowColor: config.shadowColor,
+                child: child,
+              ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final config = widget.owner.widget;
     final owner = widget.owner;
-    // The overlay can be resized (window resize, display change). Read its
-    // current size during build so positioning and clamping use fresh bounds;
-    // the size captured when the entry was inserted is only a fallback.
-    final overlayBox =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    final overlaySize = overlayBox != null && overlayBox.hasSize
-        ? overlayBox.size
-        : widget.overlaySize;
+    final position = _position;
+
+    var content = _buildContent(context);
+    content = IgnorePointer(
+      ignoring: position == null,
+      child: Opacity(
+        opacity: position == null ? 0 : 1,
+        child: content,
+      ),
+    );
+    if (position != null) {
+      content = _buildTransition(context, position, content);
+    }
 
     return PhysicalModel(
-      color: Color(0x00000000),
+      color: const Color(0x00000000),
       child: Stack(
         children: [
           Positioned.fill(
@@ -411,34 +432,19 @@ class _OverlayEntryContentState extends State<_OverlayEntryContent>
               ),
             ),
           ),
-          OverlayPositioner(
-            targetKey: owner._targetKey,
-            overlaySize: overlaySize,
-            positionRevision: owner._positionRevision,
-            alignment: config.alignment,
-            anchorMode: config.anchorMode,
-            offset: config.offset,
-            screenPadding: config.screenPadding,
-            maintainAlignment: config.maintainAlignment,
-            contentBuilder: (context, position) =>
-                config.overlay(context, owner._controller, position),
-            transitionBuilder: (context, position, child) {
-              if (!_ready) _onReady();
-              return OverlayAnimatedSection(
-                expand: _expanded,
-                reveal: OverlayRevealInfo(position.alignment),
-                duration: config.animationDuration,
-                curve: config.animationCurve,
-                animationDismissed: owner._remove,
-                surfaceBuilder: config.surfaceBuilder ??
-                    (context, child, reveal) => OverlaySurface(
-                          reveal: reveal,
-                          shadowColor: config.shadowColor,
-                          child: child,
-                        ),
-                child: child,
-              );
-            },
+          Positioned.fill(
+            child: OverlayPositioner(
+              anchorKey: owner._targetKey,
+              contentKey: _contentKey,
+              alignment: config.alignment,
+              anchorMode: config.anchorMode,
+              overflowBehavior: config.overflowBehavior,
+              offset: config.offset,
+              screenPadding: config.screenPadding,
+              maintainAlignment: config.maintainAlignment,
+              onPositionResolved: _onPositionResolved,
+              child: content,
+            ),
           ),
         ],
       ),
