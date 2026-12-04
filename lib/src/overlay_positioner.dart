@@ -129,6 +129,7 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
     _alignment = value;
     // A changed preferred side must win over maintainAlignment.
     _forceAlignmentEvaluation = true;
+    _needsReadapt = true;
     markNeedsLayout();
   }
 
@@ -137,6 +138,7 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
   set anchorMode(OverlayAnchorMode value) {
     if (value == _anchorMode) return;
     _anchorMode = value;
+    _needsReadapt = true;
     markNeedsLayout();
   }
 
@@ -145,6 +147,7 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
   set overflowBehavior(OverlayOverflowBehavior value) {
     if (value == _overflowBehavior) return;
     _overflowBehavior = value;
+    _needsReadapt = true;
     markNeedsLayout();
   }
 
@@ -153,6 +156,7 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
   set offset(Offset value) {
     if (value == _offset) return;
     _offset = value;
+    _needsReadapt = true;
     markNeedsLayout();
   }
 
@@ -161,6 +165,7 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
   set screenPadding(double value) {
     if (value == _screenPadding) return;
     _screenPadding = value;
+    _needsReadapt = true;
     markNeedsLayout();
   }
 
@@ -169,6 +174,7 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
   set maintainAlignment(bool value) {
     if (value == _maintainAlignment) return;
     _maintainAlignment = value;
+    _needsReadapt = true;
     markNeedsLayout();
   }
 
@@ -177,12 +183,25 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
   set textDirection(TextDirection value) {
     if (value == _textDirection) return;
     _textDirection = value;
+    _needsReadapt = true;
     markNeedsLayout();
   }
 
   OverlayAlignment? _resolvedAlignment;
   bool _forceAlignmentEvaluation = false;
   Rect? _lastAnchorRect;
+
+  // Follow offsets captured when the overlay is laid out for the first time
+  // (or after a layout change while the anchor is stationary). They keep the
+  // initial placement inside the screen and let the overlay follow the anchor
+  // by the same delta afterwards.
+  bool _adapted = false;
+  bool _needsReadapt = false;
+  double _crossOffset = 0;
+  double _openingOffset = 0;
+  Rect? _previousAnchorRect;
+  Size? _previousContentSize;
+  Size? _previousOverlaySize;
 
   OverlayPosition? _lastNotifiedPosition;
   OverlayPosition? _pendingPosition;
@@ -252,7 +271,36 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
     });
 
     if (anchorRect == null || contentSize == null) return;
-    final placement = _resolvePlacement(anchorRect!, contentSize!, child.size);
+
+    final rect = anchorRect!;
+    final measured = contentSize!;
+    final moved = _previousAnchorRect != null && _previousAnchorRect != rect;
+    final contentChanged =
+        _previousContentSize != null && _previousContentSize != measured;
+    final overlayChanged =
+        _previousOverlaySize != null && _previousOverlaySize != size;
+
+    // Re-adapt on the first layout, on layout changes and when the content
+    // resizes while the anchor is stationary (the second measurement pass, a
+    // search field growing, ...). Once the anchor starts moving the offsets are
+    // kept, so the overlay follows it instead of being clamped again.
+    final adapt = !_adapted ||
+        _needsReadapt ||
+        overlayChanged ||
+        (contentChanged && !moved);
+
+    final placement = _resolvePlacement(
+      rect,
+      measured,
+      child.size,
+      adapt: adapt,
+    );
+
+    _adapted = true;
+    _needsReadapt = false;
+    _previousAnchorRect = rect;
+    _previousContentSize = measured;
+    _previousOverlaySize = size;
 
     final childParentData = child.parentData! as BoxParentData;
     childParentData.offset = placement.offset;
@@ -268,8 +316,9 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
   _Placement _resolvePlacement(
     Rect rect,
     Size contentSize,
-    Size childSize,
-  ) {
+    Size childSize, {
+    required bool adapt,
+  }) {
     final overlaySize = size;
     final direction = _textDirection;
     final overlap = _anchorMode == OverlayAnchorMode.overlap;
@@ -325,7 +374,12 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
             ? preferred.flipped
             : preferred;
     _forceAlignmentEvaluation = false;
+    final alignmentChanged =
+        _resolvedAlignment != null && _resolvedAlignment != alignment;
     _resolvedAlignment = alignment;
+    // A dynamic flip moved the overlay to the other side: its follow offsets
+    // belong to the previous side, so adapt them again.
+    final adaptOffsets = adapt || alignmentChanged;
 
     isVertical = alignment.isVertical;
 
@@ -390,24 +444,57 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
     final crossClamps = isVertical ? horizontalClamps : verticalClamps;
     final openingClamps = isVertical ? verticalClamps : horizontalClamps;
 
-    final clampedPosition = crossClamps
-        ? naturalPosition.clamp(minPosition, maxPosition)
-        : naturalPosition;
+    // The cross axis always positions the overlay on screen when it is first
+    // laid out; afterwards a follow axis keeps moving with the anchor by the
+    // same delta instead of being clamped again.
+    final crossClamped = naturalPosition.clamp(minPosition, maxPosition);
+    if (adaptOffsets) {
+      _crossOffset = crossClamps ? 0 : crossClamped - naturalPosition;
+    }
+    final clampedPosition =
+        crossClamps ? crossClamped : naturalPosition + _crossOffset;
 
     // The opening axis is anchored at the edge nearest to the anchor, so the
-    // reveal animation grows in the right direction. If its behavior is
-    // OverlayAxisBehavior.clamp, the whole overlay is kept inside the screen.
+    // reveal animation grows in the right direction. The offset is resolved
+    // from the unanimated content size: the animated child keeps its near edge
+    // at that offset while it grows.
+    //
+    // The clamp is skipped when the content is larger than the overlay, so
+    // oversized content stays attached to the anchor and overflows instead of
+    // being clamped over it. The initial placement of a follow axis is only
+    // clamped away from the anchor, so it never covers the anchor either.
     double clampOpeningEdge(
       double lead,
-      double childExtent,
+      double contentExtent,
       double overlayExtent,
     ) {
-      if (!openingClamps) return lead;
+      final available = overlayExtent - _screenPadding * 2;
+      if (contentExtent > available) return lead;
       final max = math.max(
         _screenPadding,
-        overlayExtent - _screenPadding - childExtent,
+        overlayExtent - _screenPadding - contentExtent,
       );
       return lead.clamp(_screenPadding, max);
+    }
+
+    double resolveOpeningLead({
+      required double animatedLead,
+      required double fullNaturalLead,
+      required double contentExtent,
+      required double overlayExtent,
+      required bool growsBefore,
+    }) {
+      final clamped = clampOpeningEdge(
+        fullNaturalLead,
+        contentExtent,
+        overlayExtent,
+      );
+      final safeClamped = growsBefore
+          ? math.min(fullNaturalLead, clamped)
+          : math.max(fullNaturalLead, clamped);
+      if (adaptOffsets) _openingOffset = safeClamped - fullNaturalLead;
+      final offset = openingClamps ? clamped - fullNaturalLead : _openingOffset;
+      return animatedLead + offset;
     }
 
     final double childX;
@@ -417,40 +504,46 @@ class _RenderOverlayPositioner extends RenderShiftedBox {
       childX = clampedPosition;
 
       final double nearEdge;
+      final double fullNaturalLead;
+      final double animatedLead;
       if (alignment.isAbove) {
         nearEdge = (overlap ? rect.bottom : rect.top) + _offset.dy;
-        childY = clampOpeningEdge(
-          nearEdge - childSize.height,
-          childSize.height,
-          overlaySize.height,
-        );
+        fullNaturalLead = nearEdge - contentSize.height;
+        animatedLead = nearEdge - childSize.height;
       } else {
         nearEdge = (overlap ? rect.top : rect.bottom) + _offset.dy;
-        childY = clampOpeningEdge(
-          nearEdge,
-          childSize.height,
-          overlaySize.height,
-        );
+        fullNaturalLead = nearEdge;
+        animatedLead = nearEdge;
       }
+      childY = resolveOpeningLead(
+        animatedLead: animatedLead,
+        fullNaturalLead: fullNaturalLead,
+        contentExtent: contentSize.height,
+        overlayExtent: overlaySize.height,
+        growsBefore: alignment.isAbove,
+      );
     } else {
       childY = clampedPosition;
 
       final double nearEdge;
+      final double fullNaturalLead;
+      final double animatedLead;
       if (alignment.isLeft) {
         nearEdge = (overlap ? rect.right : rect.left) + _offset.dx;
-        childX = clampOpeningEdge(
-          nearEdge - childSize.width,
-          childSize.width,
-          overlaySize.width,
-        );
+        fullNaturalLead = nearEdge - contentSize.width;
+        animatedLead = nearEdge - childSize.width;
       } else {
         nearEdge = (overlap ? rect.left : rect.right) + _offset.dx;
-        childX = clampOpeningEdge(
-          nearEdge,
-          childSize.width,
-          overlaySize.width,
-        );
+        fullNaturalLead = nearEdge;
+        animatedLead = nearEdge;
       }
+      childX = resolveOpeningLead(
+        animatedLead: animatedLead,
+        fullNaturalLead: fullNaturalLead,
+        contentExtent: contentSize.width,
+        overlayExtent: overlaySize.width,
+        growsBefore: alignment.isLeft,
+      );
     }
 
     final availableSpace = isVertical

@@ -10,6 +10,7 @@ Widget _harness({
   bool blockOuterInteractions = true,
   bool maintainAlignment = true,
   bool useRootOverlay = true,
+  OverlayOverflowBehavior overflowBehavior = OverlayOverflowBehavior.follow,
   double overlayHeight = 100,
   Widget Function(BuildContext context, Widget child, OverlayRevealInfo reveal)?
       surfaceBuilder,
@@ -26,6 +27,7 @@ Widget _harness({
           blockOuterInteractions: blockOuterInteractions,
           maintainAlignment: maintainAlignment,
           useRootOverlay: useRootOverlay,
+          overflowBehavior: overflowBehavior,
           surfaceBuilder: surfaceBuilder,
           child: (controller) {
             onController?.call(controller);
@@ -845,6 +847,87 @@ void main() {
     expect(initCount, 1);
   });
 
+  testWidgets(
+      'flips dynamically while scrolling when maintainAlignment is '
+      'false', (tester) async {
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+    OverlayPosition? last;
+
+    await tester.pumpWidget(
+      _flipHarness(
+        scrollController: scrollController,
+        maintainAlignment: false,
+        onPosition: (position) {
+          if (position != null) last = position;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    scrollController.jumpTo(800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(last!.alignment, OverlayAlignment.bottomStart);
+
+    // The anchor approaches the bottom: the overlay flips above it.
+    scrollController.jumpTo(500);
+    await tester.pumpAndSettle();
+
+    expect(last!.alignment, OverlayAlignment.topStart);
+    var anchor = tester.getRect(find.byType(FilledButton));
+    var surface = tester.getRect(find.byType(OverlaySurface));
+    expect(surface.bottom, moreOrLessEquals(anchor.top));
+
+    // Back with room below: it flips down again.
+    scrollController.jumpTo(800);
+    await tester.pumpAndSettle();
+
+    expect(last!.alignment, OverlayAlignment.bottomStart);
+    anchor = tester.getRect(find.byType(FilledButton));
+    surface = tester.getRect(find.byType(OverlaySurface));
+    expect(surface.top, moreOrLessEquals(anchor.bottom));
+
+    // And it keeps toggling.
+    scrollController.jumpTo(500);
+    await tester.pumpAndSettle();
+    expect(last!.alignment, OverlayAlignment.topStart);
+  });
+
+  testWidgets('keeps the side while scrolling by default', (tester) async {
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+    OverlayPosition? last;
+
+    await tester.pumpWidget(
+      _flipHarness(
+        scrollController: scrollController,
+        maintainAlignment: true,
+        onPosition: (position) {
+          if (position != null) last = position;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    scrollController.jumpTo(800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    expect(last!.alignment, OverlayAlignment.bottomStart);
+
+    scrollController.jumpTo(500);
+    await tester.pumpAndSettle();
+
+    expect(last!.alignment, OverlayAlignment.bottomStart);
+    final anchor = tester.getRect(find.byType(FilledButton));
+    final surface = tester.getRect(find.byType(OverlaySurface));
+    expect(surface.top, moreOrLessEquals(anchor.bottom));
+  });
+
   testWidgets('lets fixed content overflow instead of shrinking', (
     tester,
   ) async {
@@ -853,7 +936,92 @@ void main() {
     await tester.tap(find.text('anchor'));
     await tester.pumpAndSettle();
 
-    expect(tester.getSize(find.byType(OverlaySurface)).height, 700);
+    final anchorRect = tester.getRect(find.byType(FilledButton));
+    final surface = tester.getRect(find.byType(OverlaySurface));
+
+    expect(surface.height, 700);
+    // Oversized content stays attached to the anchor and overflows the screen
+    // instead of being clamped over the anchor.
+    expect(surface.top, moreOrLessEquals(anchorRect.bottom));
+  });
+
+  testWidgets('clamp does not cover the anchor for oversized content', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _harness(
+        overlayHeight: 700,
+        overflowBehavior: OverlayOverflowBehavior.clamp,
+      ),
+    );
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final anchorRect = tester.getRect(find.byType(FilledButton));
+    final surface = tester.getRect(find.byType(OverlaySurface));
+
+    expect(surface.height, 700);
+    expect(surface.top, moreOrLessEquals(anchorRect.bottom));
+  });
+
+  testWidgets('follow never covers the anchor when the content does not fit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_crampedHarness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final anchorRect = tester.getRect(find.byType(FilledButton));
+    final surface = tester.getRect(find.byType(OverlaySurface));
+
+    // The cross axis is clamped on screen...
+    expect(surface.left, moreOrLessEquals(8));
+    // ...but the opening axis stays attached to the anchor and overflows
+    // instead of being clamped over it.
+    expect(surface.bottom, moreOrLessEquals(anchorRect.top));
+    expect(surface.top, lessThan(0));
+  });
+
+  testWidgets('follow clamps the initial placement to the screen', (
+    tester,
+  ) async {
+    final translation = ValueNotifier(Offset.zero);
+    addTearDown(translation.dispose);
+
+    await tester.pumpWidget(_edgeHarness(translation: translation));
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final before = tester.getRect(find.byType(OverlaySurface));
+
+    // The natural end-aligned position would start off-screen (left < 0).
+    expect(before.left, moreOrLessEquals(8));
+    expect(before.right, lessThanOrEqualTo(800));
+
+    // Once the anchor moves, the overlay follows it again.
+    translation.value = const Offset(400, 0);
+    await tester.pump();
+    await tester.pump();
+
+    final after = tester.getRect(find.byType(OverlaySurface));
+    expect(after.left, greaterThan(before.left + 300));
+  });
+
+  testWidgets('re-adapts when the content resizes before the anchor moves', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_growingContentHarness());
+
+    await tester.tap(find.text('anchor'));
+    await tester.pumpAndSettle();
+
+    final surface = tester.getRect(find.byType(OverlaySurface));
+
+    expect(surface.width, 400);
+    expect(surface.left, moreOrLessEquals(8));
   });
 }
 
@@ -912,6 +1080,129 @@ Widget _movableHarness({
               height: 100,
               child: Text('overlay content'),
             ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _edgeHarness({
+  required ValueListenable<Offset> translation,
+}) {
+  return MaterialApp(
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.centerLeft,
+        child: ValueListenableBuilder<Offset>(
+          valueListenable: translation,
+          builder: (context, offset, child) =>
+              Transform.translate(offset: offset, child: child),
+          child: AdaptiveOverlayBuilder(
+            alignment: OverlayAlignment.bottomEnd,
+            child: (controller) => SizedBox(
+              width: 120,
+              child: FilledButton(
+                onPressed: controller.toggle,
+                child: const Text('anchor'),
+              ),
+            ),
+            overlay: (context, controller, position) => const SizedBox(
+              width: 300,
+              height: 100,
+              child: Text('overlay content'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _flipHarness({
+  required ScrollController scrollController,
+  required bool maintainAlignment,
+  required ValueChanged<OverlayPosition?> onPosition,
+}) {
+  return MaterialApp(
+    home: Scaffold(
+      body: ListView(
+        controller: scrollController,
+        children: [
+          const SizedBox(height: 900),
+          Center(
+            child: AdaptiveOverlayBuilder(
+              alignment: OverlayAlignment.bottomStart,
+              maintainAlignment: maintainAlignment,
+              child: (controller) => FilledButton(
+                onPressed: controller.toggle,
+                child: const Text('anchor'),
+              ),
+              overlay: (context, controller, position) {
+                onPosition(position);
+                return const SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: Text('overlay content'),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 900),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _crampedHarness() {
+  return MaterialApp(
+    home: Scaffold(
+      body: Stack(
+        children: [
+          Positioned(
+            left: 60,
+            top: 300,
+            child: AdaptiveOverlayBuilder(
+              alignment: OverlayAlignment.bottomEnd,
+              child: (controller) => SizedBox(
+                width: 180,
+                child: FilledButton(
+                  onPressed: controller.toggle,
+                  child: const Text('anchor'),
+                ),
+              ),
+              overlay: (context, controller, position) => const SizedBox(
+                width: 380,
+                height: 380,
+                child: Text('overlay content'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _growingContentHarness() {
+  return MaterialApp(
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.centerLeft,
+        child: AdaptiveOverlayBuilder(
+          alignment: OverlayAlignment.bottomEnd,
+          child: (controller) => SizedBox(
+            width: 120,
+            child: FilledButton(
+              onPressed: controller.toggle,
+              child: const Text('anchor'),
+            ),
+          ),
+          overlay: (context, controller, position) => SizedBox(
+            width: position == null ? 100 : 400,
+            height: 100,
+            child: const Text('overlay content'),
           ),
         ),
       ),

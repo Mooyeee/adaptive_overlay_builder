@@ -136,13 +136,16 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
   /// How the overlay behaves on each screen axis when the anchor approaches
   /// the edges of the screen.
   ///
-  /// Defaults to [OverlayOverflowBehavior.follow]: the overlay keeps following
-  /// the anchor on both axes and may leave the screen.
+  /// Defaults to [OverlayOverflowBehavior.follow]: when the overlay opens the
+  /// cross axis is clamped inside the screen while the opening axis stays
+  /// attached to the anchor and overflows if the content does not fit on that
+  /// side, so the overlay never covers its anchor. It then keeps following the
+  /// anchor on both axes and may leave the screen.
   ///
-  /// Pass [OverlayOverflowBehavior.clamp] to keep the overlay always inside
-  /// the screen, or a custom [OverlayOverflowBehavior] to configure the two
-  /// screen axes independently (for example clamp horizontally and follow
-  /// vertically).
+  /// Pass [OverlayOverflowBehavior.clamp] to also keep the overlay inside the
+  /// screen while following, or a custom [OverlayOverflowBehavior] to
+  /// configure the two screen axes independently (for example clamp
+  /// horizontally and follow vertically).
   final OverlayOverflowBehavior overflowBehavior;
 
   /// Additional offset applied to the overlay's position.
@@ -192,14 +195,14 @@ class AdaptiveOverlayBuilder extends StatefulWidget {
   /// Defaults to true.
   final bool useRootOverlay;
 
-  /// Whether to preserve the initially resolved alignment when the
-  /// overlay content changes size.
+  /// Whether to preserve the initially resolved alignment.
   ///
-  /// When true, the overlay maintains its initial opening direction
-  /// even if its content grows or shrinks.
+  /// When true, the overlay maintains its initial opening direction,
+  /// even if its content grows or shrinks or the anchor moves.
   ///
-  /// When false, the alignment is recalculated whenever the
-  /// content is measured.
+  /// When false, the alignment is recalculated on every layout: the overlay
+  /// flips dynamically while the anchor moves (for example while scrolling)
+  /// and flips back when the preferred side has room again.
   ///
   /// Defaults to true.
   final bool maintainAlignment;

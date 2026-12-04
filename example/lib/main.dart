@@ -252,7 +252,7 @@ class _DemoContent extends StatelessWidget {
                 const SizedBox(height: 28),
                 Center(
                   child: Text(
-                    'adaptive_overlay_builder · v0.3.0',
+                    'adaptive_overlay_builder · v0.3.1',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -764,7 +764,8 @@ class _MenuDemoState extends State<_MenuDemo> {
     final colors = Theme.of(context).colorScheme;
 
     return AdaptiveOverlayBuilder(
-      alignment: OverlayAlignment.bottomStart,
+      alignment: OverlayAlignment.bottomEnd,
+      maintainAlignment: false,
       screenPadding: 12,
       surfaceBuilder: (context, child, reveal) => _surface(
         context,
@@ -774,6 +775,7 @@ class _MenuDemoState extends State<_MenuDemo> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: child,
       ),
+      overflowBehavior: OverlayOverflowBehavior.clamp,
       child: (controller) => FilledButton.tonalIcon(
         onPressed: controller.toggle,
         icon: const Icon(Icons.grid_view_rounded),
@@ -785,7 +787,7 @@ class _MenuDemoState extends State<_MenuDemo> {
           380.0,
         );
 
-        return _material(SizedBox(
+        return SizedBox(
           width: 280,
           height: height,
           child: ListView(
@@ -823,7 +825,7 @@ class _MenuDemoState extends State<_MenuDemo> {
                 ),
             ],
           ),
-        ));
+        );
       },
     );
   }
@@ -903,7 +905,7 @@ class _CitySearchDemoState extends State<_CitySearchDemo> {
           370.0,
         );
 
-        return _material(SizedBox(
+        return SizedBox(
           width: 300,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxHeight),
@@ -962,7 +964,7 @@ class _CitySearchDemoState extends State<_CitySearchDemo> {
               ],
             ),
           ),
-        ));
+        );
       },
     );
   }
@@ -1004,7 +1006,7 @@ class _ProfileDemo extends StatelessWidget {
           ),
         ),
       ),
-      overlay: (context, controller, position) => _material(SizedBox(
+      overlay: (context, controller, position) => SizedBox(
         width: 300,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1094,7 +1096,7 @@ class _ProfileDemo extends StatelessWidget {
             ),
           ],
         ),
-      )),
+      ),
     );
   }
 }
@@ -1184,7 +1186,7 @@ class _ReactionsDemoState extends State<_ReactionsDemo> {
         ),
         label: Text(_reaction ?? 'React'),
       ),
-      overlay: (context, controller, position) => _material(Padding(
+      overlay: (context, controller, position) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1200,7 +1202,7 @@ class _ReactionsDemoState extends State<_ReactionsDemo> {
               ),
           ],
         ),
-      )),
+      ),
     );
   }
 }
@@ -1230,7 +1232,7 @@ class _ResponsiveDemo extends StatelessWidget {
         icon: const Icon(Icons.devices_rounded),
         label: Text(isWide ? 'Open beside' : 'Open below'),
       ),
-      overlay: (context, controller, position) => _material(SizedBox(
+      overlay: (context, controller, position) => SizedBox(
         width: 280,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -1262,7 +1264,7 @@ class _ResponsiveDemo extends StatelessWidget {
             ],
           ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -1387,7 +1389,7 @@ class _OverflowDemoState extends State<_OverflowDemo> {
               label: const Text('Open and scroll'),
             ),
           ),
-          overlay: (context, controller, position) => _material(Padding(
+          overlay: (context, controller, position) => Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1425,7 +1427,7 @@ class _OverflowDemoState extends State<_OverflowDemo> {
                 ),
               ],
             ),
-          )),
+          ),
         ),
         const SizedBox(height: 14),
         Text(
@@ -1499,7 +1501,7 @@ class _DirectionButton extends StatelessWidget {
           ),
         );
       },
-      overlay: (context, controller, position) => _material(Padding(
+      overlay: (context, controller, position) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1512,7 +1514,7 @@ class _DirectionButton extends StatelessWidget {
             ),
           ],
         ),
-      )),
+      ),
     );
   }
 }
@@ -1547,7 +1549,7 @@ class _OverlapDemo extends StatelessWidget {
         icon: const Icon(Icons.layers_outlined),
         label: const Text('Overlapping panel'),
       ),
-      overlay: (context, controller, position) => _material(SizedBox(
+      overlay: (context, controller, position) => SizedBox(
         width: 270,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -1581,7 +1583,7 @@ class _OverlapDemo extends StatelessWidget {
             ],
           ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -1647,166 +1649,181 @@ class _DraggableAnchorState extends State<_DraggableAnchor> {
             duration: const Duration(milliseconds: 140),
             curve: Curves.easeOut,
             child: AdaptiveOverlayBuilder(
-              alignment: _preferred,
-              // This demo is about flipping and clamping.
-              overflowBehavior: OverlayOverflowBehavior.clamp,
-              screenPadding: 12,
-              surfaceBuilder: (context, child, reveal) => _surface(
-                context,
-                reveal: reveal,
-                elevation: 18,
-                color: colors.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(
-                    color: reveal.growsUp ? colors.tertiary : colors.primary,
-                    width: 2,
-                  ),
-                ),
-                child: child,
-              ),
-              child: (controller) => Tooltip(
-                message: 'Drag me anywhere, then tap to open',
-                child: Material(
-                  color: colors.primary,
-                  elevation: 10,
-                  borderRadius: BorderRadius.circular(28),
-                  child: InkWell(
-                    onTap: controller.toggle,
-                    borderRadius: BorderRadius.circular(28),
-                    child: SizedBox(
-                      width: _buttonSize.width,
-                      height: _buttonSize.height,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.drag_indicator_rounded,
-                            color: colors.onPrimary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Drag me',
-                            style: TextStyle(
-                              color: colors.onPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                alignment: _preferred,
+                // This demo is about flipping and clamping.
+                overflowBehavior: OverlayOverflowBehavior.clamp,
+                screenPadding: 12,
+                surfaceBuilder: (context, child, reveal) => _surface(
+                      context,
+                      reveal: reveal,
+                      elevation: 18,
+                      color: colors.surfaceContainerHigh,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                          color:
+                              reveal.growsUp ? colors.tertiary : colors.primary,
+                          width: 2,
+                        ),
                       ),
+                      child: child,
                     ),
-                  ),
-                ),
-              ),
-              overlay: (context, controller, overlayPosition) =>
-                  _material(SizedBox(
-                width: 300,
-                height: 320,
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                child: (controller) => Tooltip(
+                      message: 'Drag me anywhere, then tap to open',
+                      child: Material(
+                        color: colors.primary,
+                        elevation: 10,
+                        borderRadius: BorderRadius.circular(28),
+                        child: InkWell(
+                          onTap: controller.toggle,
+                          borderRadius: BorderRadius.circular(28),
+                          child: SizedBox(
+                            width: _buttonSize.width,
+                            height: _buttonSize.height,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(
-                                  'Drag & flip',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                Icon(
+                                  Icons.drag_indicator_rounded,
+                                  color: colors.onPrimary,
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(width: 6),
                                 Text(
-                                  'Resolved: '
-                                  '${overlayPosition?.alignment.name ?? 'measuring...'}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                                Text(
-                                  'Space: '
-                                  '${overlayPosition?.availableHeight.toStringAsFixed(0) ?? '...'}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Preferred',
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 2,
-                                  children: [
-                                    for (final (alignment, label) in const [
-                                      (
-                                        OverlayAlignment.bottomEnd,
-                                        'bottomEnd',
-                                      ),
-                                      (OverlayAlignment.topStart, 'topStart'),
-                                      (
-                                        OverlayAlignment.leftCenter,
-                                        'leftCenter',
-                                      ),
-                                      (
-                                        OverlayAlignment.rightCenter,
-                                        'rightCenter',
-                                      ),
-                                    ])
-                                      ChoiceChip(
-                                        label: Text(
-                                          label,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.labelSmall,
-                                        ),
-                                        selected: _preferred == alignment,
-                                        visualDensity: VisualDensity.compact,
-                                        onSelected: (_) => setState(
-                                          () => _preferred = alignment,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Move the anchor to:',
-                                  style: Theme.of(context).textTheme.labelSmall,
+                                  'Drag me',
+                                  style: TextStyle(
+                                    color: colors.onPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Close',
-                            onPressed: controller.close,
-                            icon: const Icon(Icons.close_rounded, size: 20),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                    const Divider(height: 1),
-                    for (final preset in _anchorPresets)
-                      ListTile(
-                        dense: true,
-                        leading: Icon(preset.icon, size: 19),
-                        title: Text(preset.label),
-                        trailing: const Icon(
-                          Icons.chevron_right_rounded,
-                          size: 18,
-                        ),
-                        onTap: () {
-                          controller.close();
-                          _moveTo(preset.alignment, maxX, maxY);
-                        },
+                overlay: (context, controller, overlayPosition) => SizedBox(
+                      width: 300,
+                      height: 320,
+                      child: ListView(
+                        padding: EdgeInsets.zero,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Drag & flip',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                                fontWeight: FontWeight.w700),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Resolved: '
+                                        '${overlayPosition?.alignment.name ?? 'measuring...'}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                      Text(
+                                        'Space: '
+                                        '${overlayPosition?.availableHeight.toStringAsFixed(0) ?? '...'}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Preferred',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 2,
+                                        children: [
+                                          for (final (alignment, label)
+                                              in const [
+                                            (
+                                              OverlayAlignment.bottomEnd,
+                                              'bottomEnd',
+                                            ),
+                                            (
+                                              OverlayAlignment.topStart,
+                                              'topStart'
+                                            ),
+                                            (
+                                              OverlayAlignment.leftCenter,
+                                              'leftCenter',
+                                            ),
+                                            (
+                                              OverlayAlignment.rightCenter,
+                                              'rightCenter',
+                                            ),
+                                          ])
+                                            ChoiceChip(
+                                              label: Text(
+                                                label,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.labelSmall,
+                                              ),
+                                              selected: _preferred == alignment,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              onSelected: (_) => setState(
+                                                () => _preferred = alignment,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Move the anchor to:',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Close',
+                                  onPressed: controller.close,
+                                  icon:
+                                      const Icon(Icons.close_rounded, size: 20),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          for (final preset in _anchorPresets)
+                            ListTile(
+                              dense: true,
+                              leading: Icon(preset.icon, size: 19),
+                              title: Text(preset.label),
+                              trailing: const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                              ),
+                              onTap: () {
+                                controller.close();
+                                _moveTo(preset.alignment, maxX, maxY);
+                              },
+                            ),
+                        ],
                       ),
-                  ],
-                ),
-              )),
-            ),
+                    )),
           ),
         ),
       ),
@@ -1851,7 +1868,7 @@ const _anchorPresets = <_AnchorPreset>[
   ),
 ];
 
-OverlaySurface _surface(
+Widget _surface(
   BuildContext context, {
   required OverlayRevealInfo reveal,
   required Widget child,
@@ -1862,19 +1879,15 @@ OverlaySurface _surface(
   ),
   Color? shadowColor,
 }) {
-  return OverlaySurface(
-    reveal: reveal,
-    elevation: elevation,
-    color: color,
-    shape: shape,
-    shadowColor: shadowColor ?? Theme.of(context).shadowColor,
-    child: child,
+  return Material(
+    type: MaterialType.transparency,
+    child: OverlaySurface(
+      reveal: reveal,
+      elevation: elevation,
+      color: color,
+      shape: shape,
+      shadowColor: shadowColor ?? Theme.of(context).shadowColor,
+      child: child,
+    ),
   );
 }
-
-/// The package has no Material dependency, and overlay entries live outside
-/// the page Scaffold. Wrap overlay content in a transparent Material so
-/// ListTile, TextField, InkWell and the other Material widgets work (and their
-/// ink is painted) in both the measurement pass and the animated pass.
-Widget _material(Widget child) =>
-    Material(type: MaterialType.transparency, child: child);

@@ -1,3 +1,14 @@
+## 0.3.1
+
+- Fix: overlays configured with `OverlayOverflowBehavior.follow` (the default)
+  now clamp their initial placement to the screen on the cross axis. The
+  opening axis stays attached to the anchor and overflows when the content does
+  not fit on that side, so the overlay never covers its anchor, and it only
+  leaves the screen while following the anchor.
+- `maintainAlignment: false` re-adapts the follow offsets when the overlay
+  flips sides, and is now documented and tested for dynamic flipping while
+  scrolling (the overlay flips back and forth as the anchor moves).
+
 ## 0.3.0
 
 - The overlay is now hosted by an `OverlayPortal` instead of a raw

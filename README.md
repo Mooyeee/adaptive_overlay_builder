@@ -177,8 +177,10 @@ AdaptiveOverlayBuilder(
 ```
 
 When there is not enough space on the requested side, the overlay flips
-automatically (`rightCenter` → `leftCenter`). Set `maintainAlignment: false` if
-you want it to re-evaluate the side whenever the content changes size.
+automatically (`rightCenter` → `leftCenter`). By default the resolved side is
+kept. Set `maintainAlignment: false` to re-evaluate it on every layout: the
+overlay flips dynamically while the anchor moves (for example while scrolling)
+and flips back when the preferred side has room again.
 
 ### Adjacent or overlapping
 
@@ -194,9 +196,12 @@ AdaptiveOverlayBuilder(
 
 ### Screen edges
 
-By default the overlay follows the anchor on both axes, even when it leaves
-the screen. Use `overflowBehavior` to clamp one or both axes to the screen
-edge:
+By default the overlay follows the anchor on both axes. When it opens, the
+cross axis is clamped inside the screen while the opening axis stays attached
+to the anchor and overflows if the content does not fit on that side, so the
+overlay never covers its anchor. From there it keeps moving with the anchor and
+may leave the screen. Use `overflowBehavior` to also clamp one or both axes to
+the screen edge while following:
 
 ```dart
 // Always stay inside the screen.

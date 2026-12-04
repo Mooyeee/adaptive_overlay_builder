@@ -30,6 +30,15 @@ enum OverlayAxisBehavior {
 /// ),
 /// ```
 ///
+/// When the overlay opens, the cross axis is clamped inside the screen while
+/// the opening axis stays attached to the anchor and overflows if the content
+/// does not fit on that side, so the overlay never covers its anchor.
+///
+/// A follow axis then keeps moving with the anchor by the same delta, so the
+/// overlay can leave the screen while the anchor moves; a
+/// [OverlayAxisBehavior.clamp] axis also stops at the screen edge while
+/// following.
+///
 /// The axes are absolute: [horizontal] and [vertical] do not change when the
 /// overlay flips its opening direction.
 @immutable
